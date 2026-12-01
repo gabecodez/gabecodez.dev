@@ -1,8 +1,8 @@
 # gabecodez.dev
 
 Personal portfolio for Gabe Sullivan — a small, hand-built page styled like a
-classic desktop window. Projects, an archive of earlier work, and links to
-GitHub and LinkedIn.
+classic desktop window. Projects, German language and literature publications,
+an archive of earlier work, and links to GitHub and LinkedIn.
 
 ## Development
 
@@ -31,6 +31,7 @@ Pushes to `main` deploy `dist/` to GitHub Pages through
 
 - `src/App.tsx` — page content and layout
 - `src/components/ProjectTile.tsx` — project card
+- `src/components/PublicationItem.tsx` — publication row
 - `src/components/SocialLinks.tsx` — GitHub and LinkedIn buttons
 - `src/index.css` — the retro window styling
 - `public/` — static files served as-is
