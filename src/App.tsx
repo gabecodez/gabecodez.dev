@@ -11,18 +11,10 @@ const publications = [
   {
     href: "https://research.library.kutztown.edu/kuundergrad/4",
     title: "Ein Überblick über den schwäbischen Dialekt in Bayern",
-    kind: "Paper",
+    kind: "Paper & poster",
     venue: "KU Inspires! Undergraduate Research Day",
     year: "2026",
     tags: ["German", "Linguistics"],
-  },
-  {
-    href: "https://research.library.kutztown.edu/researchday/2026/posters/3",
-    title: "German Language and Dialects in the Bavarian-Swabian Region",
-    kind: "Poster",
-    venue: "KU Inspires! Undergraduate Research Day",
-    year: "2026",
-    tags: ["German", "Dialects"],
   },
   {
     href: "https://research.library.kutztown.edu/researchday/2026/posters/2",
@@ -113,7 +105,7 @@ export function App() {
           <section className="block" aria-labelledby="publications-heading">
             <h2 id="publications-heading" className="block__heading">
               Publications
-              <span className="block__count">03</span>
+              <span className="block__count">02</span>
             </h2>
 
             <ul className="pubs">
