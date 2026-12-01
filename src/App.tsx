@@ -74,10 +74,9 @@ export function App() {
               </h1>
               <p className="masthead__role">Developer · Kutztown, PA</p>
               <p className="masthead__bio">
-                Servus! I build AI-powered tools and independent web projects,
-                from accessibility software to open-source agentic AI. I also ran
-                The Uncomanor, an independent technology and politics
-                publication.
+                Servus! I build software and independent web projects, from
+                accessibility tools to open-source agentic AI. I also ran The
+                Uncomanor, an independent technology and politics publication.
               </p>
               <SocialLinks />
             </div>
@@ -154,7 +153,6 @@ export function App() {
           <span className="statusbar__cell statusbar__cell--grow">
             © 2026 Gabe Sullivan
           </span>
-          <span className="statusbar__cell">Kutztown, PA</span>
         </footer>
       </main>
     </div>
