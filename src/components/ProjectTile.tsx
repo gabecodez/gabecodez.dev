@@ -1,0 +1,74 @@
+import { ArrowUpRight } from "lucide-react";
+
+interface ProjectTileProps {
+  /** Full URL of the project site. */
+  href: string;
+  /** Logo image URL (SVG/PNG). */
+  logoSrc: string;
+  /** Visible project name, e.g. "SightAI". */
+  name: string;
+  /** One or two sentences on what the project is. */
+  description: string;
+  /** Short category labels shown as chips. */
+  tags?: string[];
+  /** Optional date range for archived work. */
+  year?: string;
+  /** Lay the card out as a full-width row instead of a grid card. */
+  wide?: boolean;
+}
+
+/** A beveled project card: logo banner, name, description and tags. */
+export function ProjectTile({
+  href,
+  logoSrc,
+  name,
+  description,
+  tags,
+  year,
+  wide,
+}: ProjectTileProps) {
+  return (
+    <li className={wide ? "tile tile--wide" : "tile"}>
+      <a
+        className={wide ? "project project--row" : "project"}
+        href={href}
+        target="_blank"
+        rel="noopener noreferrer"
+      >
+        <span className="project__media">
+          <img
+            className="project__logo pixel"
+            src={logoSrc}
+            alt={`${name} logo`}
+            draggable={false}
+          />
+        </span>
+
+        <div className="project__body">
+          <div className="project__head">
+            <h3 className="project__name">{name}</h3>
+            <ArrowUpRight
+              className="project__arrow"
+              aria-hidden="true"
+              strokeWidth={2.25}
+            />
+          </div>
+
+          {year ? <p className="project__year">{year}</p> : null}
+
+          <p className="project__desc">{description}</p>
+
+          {tags?.length ? (
+            <ul className="project__tags">
+              {tags.map((tag) => (
+                <li className="tag" key={tag}>
+                  {tag}
+                </li>
+              ))}
+            </ul>
+          ) : null}
+        </div>
+      </a>
+    </li>
+  );
+}
