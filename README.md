@@ -1,5 +1,7 @@
 # gabecodez.dev
 
+[Visit the portfolio](https://gabecodez.dev/)
+
 Personal portfolio for Gabe Sullivan — a small, hand-built page styled like a
 classic desktop window. Projects, German language and literature publications,
 an archive of earlier work, and links to GitHub and LinkedIn.
@@ -7,7 +9,7 @@ an archive of earlier work, and links to GitHub and LinkedIn.
 ## Development
 
 ```bash
-bun install
+bun install --frozen-lockfile
 bun dev
 ```
 
