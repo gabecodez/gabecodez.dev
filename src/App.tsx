@@ -13,7 +13,7 @@ import "./index.css";
 const projects = [
   {
     href: "https://gabecodez.github.io/langcentral/",
-    sourceHref: "https://github.com/gabecodez/langcentral-web",
+    sourceHref: "https://github.com/gabecodez/langcentral",
     logoSrc: langcentralLogo,
     name: "LangCentral",
     description: "Rebuilt a PHP/MySQL learning site as a self-hostable web app with 40 lessons in four languages, interactive quizzes, and a German verb trainer.",
