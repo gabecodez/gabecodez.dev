@@ -14,6 +14,11 @@ declare module "*.png" {
   export = path;
 }
 
+declare module "*.webp" {
+  const path: string;
+  export = path;
+}
+
 declare module "*.css" {}
 
 declare module "*.module.css" {
