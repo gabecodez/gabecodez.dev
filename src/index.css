@@ -460,6 +460,23 @@ hr.groove {
   min-width: 0;
 }
 
+.tile--with-source { flex-direction: column; }
+.tile--with-source .project { flex: 1; }
+.project__source {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-end;
+  gap: 5px;
+  padding: 5px 8px 0;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.project__symbol {
+  width: 48px;
+  height: 48px;
+  color: var(--vox-accent);
+}
+
 .tile--wide {
   grid-column: 1 / -1;
 }

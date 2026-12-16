@@ -1,4 +1,6 @@
+import { FileText, GitMerge, ScanBarcode } from "lucide-react";
 import logo from "./logo.svg";
+import langcentralLogo from "./assets/projects/langcentral.svg";
 import sightaiLogo from "./assets/projects/sightai.png";
 import researchcodeLogo from "./assets/projects/researchcode.svg";
 import uncomanorLogo from "./assets/projects/uncomanor.svg";
@@ -7,6 +9,52 @@ import { PublicationItem } from "./components/PublicationItem";
 import { SocialLinks } from "./components/SocialLinks";
 import { DesktopWindow } from "./components/DesktopWindow";
 import "./index.css";
+
+const projects = [
+  {
+    href: "https://gabecodez.github.io/langcentral/",
+    sourceHref: "https://github.com/gabecodez/langcentral-web",
+    logoSrc: langcentralLogo,
+    name: "LangCentral",
+    description: "Rebuilt a PHP/MySQL learning site as a self-hostable web app with 40 lessons in four languages, interactive quizzes, and a German verb trainer.",
+    tags: ["JavaScript", "Education", "Open source"],
+  },
+  {
+    href: "https://github.com/gabecodez/stillpatch",
+    icon: GitMerge,
+    name: "Stillpatch",
+    description: "An AI coding harness that checks behavior across four Git revisions, then verifies a smaller patch when upstream work has already solved part of the task.",
+    tags: ["Git", "AI tooling", "Testing"],
+  },
+  {
+    href: "https://sightai.dev",
+    logoSrc: sightaiLogo,
+    name: "SightAI",
+    description: "AI-powered image descriptions that help people with visual impairments better understand their surroundings.",
+    tags: ["AI", "Accessibility"],
+  },
+  {
+    href: "https://github.com/gabecodez/opennutrition",
+    icon: ScanBarcode,
+    name: "OpenNutrition",
+    description: "A Flutter food diary with Open Food Facts barcode lookup, on-device photo labeling, and local storage for nutrition logs.",
+    tags: ["Flutter", "On-device ML"],
+  },
+  {
+    href: "https://github.com/gabecodez/local-docs",
+    icon: FileText,
+    name: "Local Docs",
+    description: "A local-first Electron document editor with autosave, DOCX import and export, and PDF export.",
+    tags: ["TypeScript", "Electron", "Local-first"],
+  },
+  {
+    href: "https://researchcode.io",
+    logoSrc: researchcodeLogo,
+    name: "ResearchCode",
+    description: "Open-source agentic AI, built to lower the technical barrier to working with AI agents.",
+    tags: ["AI", "Open source"],
+  },
+];
 
 const publications = [
   {
@@ -60,24 +108,13 @@ export function App() {
         <section className="block" aria-labelledby="projects-heading">
           <h2 id="projects-heading" className="block__heading">
             Projects
-            <span className="block__count">02</span>
+            <span className="block__count">{String(projects.length).padStart(2, "0")}</span>
           </h2>
 
           <ul className="tiles">
-            <ProjectTile
-              href="https://sightai.dev"
-              logoSrc={sightaiLogo}
-              name="SightAI"
-              description="AI-powered image descriptions that help people with visual impairments better understand their surroundings."
-              tags={["AI", "Accessibility"]}
-            />
-            <ProjectTile
-              href="https://researchcode.io"
-              logoSrc={researchcodeLogo}
-              name="ResearchCode"
-              description="Open-source agentic AI, built to lower the technical barrier to working with AI agents."
-              tags={["AI", "Open source"]}
-            />
+            {projects.map((project) => (
+              <ProjectTile key={project.name} {...project} />
+            ))}
           </ul>
         </section>
 

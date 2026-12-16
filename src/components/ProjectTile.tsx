@@ -1,10 +1,12 @@
-import { ArrowUpRight } from "lucide-react";
+import { ArrowUpRight, type LucideIcon } from "lucide-react";
 
 interface ProjectTileProps {
   /** Full URL of the project site. */
   href: string;
   /** Logo image URL (SVG/PNG). */
-  logoSrc: string;
+  logoSrc?: string;
+  icon?: LucideIcon;
+  sourceHref?: string;
   /** Visible project name, e.g. "SightAI". */
   name: string;
   /** One or two sentences on what the project is. */
@@ -21,6 +23,8 @@ interface ProjectTileProps {
 export function ProjectTile({
   href,
   logoSrc,
+  icon: Icon,
+  sourceHref,
   name,
   description,
   tags,
@@ -28,7 +32,7 @@ export function ProjectTile({
   wide,
 }: ProjectTileProps) {
   return (
-    <li className={wide ? "tile tile--wide" : "tile"}>
+    <li className={"tile" + (wide ? " tile--wide" : "") + (sourceHref ? " tile--with-source" : "")}>
       <a
         className={wide ? "project project--row" : "project"}
         href={href}
@@ -36,12 +40,11 @@ export function ProjectTile({
         rel="noopener noreferrer"
       >
         <span className="project__media">
-          <img
-            className="project__logo pixel"
-            src={logoSrc}
-            alt={`${name} logo`}
-            draggable={false}
-          />
+          {logoSrc ? (
+            <img className="project__logo" src={logoSrc} alt="" draggable={false} />
+          ) : Icon ? (
+            <Icon className="project__symbol" aria-hidden="true" strokeWidth={1.65} />
+          ) : null}
         </span>
 
         <div className="project__body">
@@ -69,6 +72,12 @@ export function ProjectTile({
           ) : null}
         </div>
       </a>
+      {sourceHref ? (
+        <a className="project__source" href={sourceHref} target="_blank"
+          rel="noopener noreferrer" aria-label={name + " source code on GitHub"}>
+          Source on GitHub <ArrowUpRight aria-hidden="true" size={13} />
+        </a>
+      ) : null}
     </li>
   );
 }
