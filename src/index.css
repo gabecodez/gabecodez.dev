@@ -2,7 +2,7 @@
 
 /* ------------------------------------------------------------------ *
  * voxel-web (flat edition)
- * Old web structure (fixed width, beveled borders, hard pixels,
+ * Old web structure (beveled borders, hard pixels,
  * chunky type, classic link colors) with NO shadows and NO 3D.
  * No marquees, no blink, no counters, no animated cliches.
  *
@@ -118,9 +118,11 @@ h3 {
 .desktop {
   min-height: 100vh;
   padding: clamp(20px, 5vw, 64px) clamp(12px, 3vw, 32px);
+  padding-bottom: calc(clamp(20px, 5vw, 64px) + max(0px, var(--window-y, 0px)));
   display: flex;
   flex-direction: column;
   align-items: center;
+  overflow-x: clip;
   background-color: var(--vox-bg-1);
   background-image: var(--dither);
   background-size: 4px 4px;
@@ -129,11 +131,31 @@ h3 {
 }
 
 .window {
-  width: 100%;
-  max-width: 900px;
+  position: relative;
+  width: min(100%, var(--window-width, 900px));
+  translate: var(--window-x, 0px) var(--window-y, 0px);
   background: var(--vox-silver);
   border: 2px solid;
   border-color: var(--vox-hi) var(--vox-lo) var(--vox-lo) var(--vox-hi);
+}
+
+.window--sized:not([hidden]) {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  height: var(--window-height);
+}
+
+.window--sized > .window__body {
+  overflow: auto;
+}
+
+.desktop--maximized {
+  padding: 0;
+}
+
+.desktop--maximized > .window {
+  width: 100%;
+  height: 100dvh;
 }
 
 .window__bar {
@@ -153,12 +175,25 @@ h3 {
 
 .window__title {
   display: inline-flex;
+  flex: 1;
   align-items: center;
   gap: 7px;
   min-width: 0;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+
+.window__title[data-moving] {
+  cursor: grabbing;
+}
+
+.desktop--maximized .window__title {
+  cursor: default;
+  touch-action: auto;
 }
 
 .window__icon {
@@ -186,6 +221,13 @@ h3 {
   font-size: 12px;
   font-weight: 700;
   line-height: 1;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.window__control:focus-visible {
+  outline-color: #fff;
+  outline-offset: 1px;
 }
 
 .window__control--min::before {
@@ -204,8 +246,63 @@ h3 {
   border-top-width: 2px;
 }
 
+.window__control--restore::before,
+.window__control--restore::after {
+  content: "";
+  grid-area: 1 / 1;
+  width: 7px;
+  height: 6px;
+  border: 1px solid currentColor;
+}
+
+.window__control--restore::before {
+  translate: 1px -1px;
+}
+
+.window__control--restore::after {
+  translate: -1px 1px;
+  background: var(--vox-silver);
+}
+
+.window__resize {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 22px;
+  height: 22px;
+  cursor: nwse-resize;
+  touch-action: none;
+}
+
+.window__resize::after {
+  content: "";
+  position: absolute;
+  inset: 5px 3px 3px 5px;
+  background: repeating-linear-gradient(
+    135deg,
+    transparent 0 2px,
+    var(--vox-lo) 2px 3px,
+    var(--vox-hi) 3px 4px
+  );
+  clip-path: polygon(100% 0, 100% 100%, 0 100%);
+}
+
+.taskbar {
+  position: fixed;
+  inset: auto 0 0;
+  padding: 4px 8px max(4px, env(safe-area-inset-bottom));
+  background: var(--vox-silver);
+  border-top: 2px solid var(--vox-hi);
+}
+
+.taskbar .btn {
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
 .window__body {
   padding: clamp(18px, 3.4vw, 32px);
+  container-type: inline-size;
 }
 
 /* ---------------- masthead ---------------- */
@@ -354,7 +451,7 @@ hr.groove {
   margin: 0;
   padding: 0;
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(270px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(270px, 100%), 1fr));
   gap: 14px;
 }
 
@@ -691,5 +788,18 @@ hr.groove {
 @media (max-width: 420px) {
   .btn__handle {
     display: none;
+  }
+}
+
+/* A resized window can be phone-width even on a wide desktop. */
+@container (max-width: 480px) {
+  .masthead,
+  .project--row {
+    flex-direction: column;
+  }
+
+  .project--row .project__media {
+    width: 100%;
+    min-height: 88px;
   }
 }
