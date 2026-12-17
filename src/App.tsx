@@ -5,7 +5,7 @@ import uncomanorLogo from "./assets/projects/uncomanor.svg";
 import { ProjectTile } from "./components/ProjectTile";
 import { PublicationItem } from "./components/PublicationItem";
 import { SocialLinks } from "./components/SocialLinks";
-import { DesktopWindow } from "./components/DesktopWindow";
+import { Desktop } from "./components/Desktop";
 import "./index.css";
 
 const publications = [
@@ -29,7 +29,7 @@ const publications = [
 
 export function App() {
   return (
-    <DesktopWindow>
+    <Desktop>
       <div className="window__body">
         <section className="masthead" aria-labelledby="intro-heading">
           <img
@@ -42,7 +42,7 @@ export function App() {
           />
 
           <div className="masthead__text">
-            <h1 id="intro-heading" className="masthead__name">
+            <h1 id="intro-heading" className="masthead__name" tabIndex={-1}>
               Gabe Sullivan
             </h1>
             <p className="masthead__role">Developer · Kutztown, PA</p>
@@ -60,7 +60,6 @@ export function App() {
         <section className="block" aria-labelledby="projects-heading">
           <h2 id="projects-heading" className="block__heading">
             Projects
-            <span className="block__count">02</span>
           </h2>
 
           <ul className="tiles">
@@ -86,14 +85,12 @@ export function App() {
         <section className="block" aria-labelledby="publications-heading">
           <h2 id="publications-heading" className="block__heading">
             Publications
-            <span className="block__count">02</span>
           </h2>
 
           <ul className="pubs">
-            {publications.map((publication, i) => (
+            {publications.map((publication) => (
               <PublicationItem
                 key={publication.href}
-                index={String(i + 1).padStart(2, "0")}
                 {...publication}
               />
             ))}
@@ -105,7 +102,6 @@ export function App() {
         <section className="block" aria-labelledby="archive-heading">
           <h2 id="archive-heading" className="block__heading">
             Archive
-            <span className="block__count">01</span>
           </h2>
 
           <ul className="tiles">
@@ -123,11 +119,11 @@ export function App() {
       </div>
 
       <footer className="statusbar">
-        <span className="statusbar__cell statusbar__cell--grow">
+        <span className="statusbar__cell">
           © 2026 Gabe Sullivan
         </span>
       </footer>
-    </DesktopWindow>
+    </Desktop>
   );
 }
 

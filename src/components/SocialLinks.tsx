@@ -30,6 +30,7 @@ export function SocialLinks() {
       <a
         className="btn"
         href={GITHUB_URL}
+        tabIndex={0}
         target="_blank"
         rel="me noopener noreferrer"
       >
@@ -40,6 +41,7 @@ export function SocialLinks() {
       <a
         className="btn"
         href={LINKEDIN_URL}
+        tabIndex={0}
         target="_blank"
         rel="me noopener noreferrer"
       >

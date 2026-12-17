@@ -1,0 +1,828 @@
+.desktop {
+  --sky-top: #302752;
+  --sky-glow: #f492b6;
+  --dots: repeating-conic-gradient(#180f291f 0% 25%, transparent 0% 50%);
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  height: 100vh;
+  height: 100dvh;
+  overflow: hidden;
+}
+
+.desktop[data-wallpaper="Lagoon"] {
+  --sky-top: #132e44;
+  --sky-glow: #76b2a6;
+}
+
+.desktop[data-wallpaper="Ember"] {
+  --sky-top: #381e37;
+  --sky-glow: #e67a68;
+}
+
+.desktop__workspace {
+  position: relative;
+  isolation: isolate;
+  overflow: clip;
+  background: radial-gradient(ellipse at top, var(--sky-glow), var(--sky-top) 76%);
+}
+
+.desktop__wallpaper {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.desktop__selection {
+  position: absolute;
+  z-index: 1;
+  border: 1px dashed #fff2d9;
+  background: rgb(255 213 238 / 18%);
+  pointer-events: none;
+}
+
+.desktop__hand {
+  position: fixed;
+  z-index: 5;
+  pointer-events: none;
+}
+
+/* Keep the OS pointer hidden while the canvas changes poses. */
+.desktop[data-system-cursor="false"],
+.desktop[data-system-cursor="false"] * {
+  cursor: none !important;
+}
+
+.desktop__shortcuts {
+  --shortcut-width: 96px;
+  --shortcut-height: 81px;
+  position: absolute;
+  z-index: 1;
+  inset: 16px 10px;
+  display: grid;
+  grid-auto-columns: var(--shortcut-width);
+  grid-auto-rows: var(--shortcut-height);
+  align-content: start;
+  justify-content: start;
+  overflow: clip;
+  pointer-events: none;
+}
+
+.shortcut__drop {
+  margin: 3px;
+  border: 1px dashed #fff2d9;
+  background: rgb(255 213 238 / 18%);
+}
+
+.shortcut[data-dragging="true"], .taskbar__app[data-dragging="true"] {
+  opacity: 0.65;
+}
+
+.taskbar__app[data-drop-target="true"] {
+  outline: 2px dotted var(--vox-title);
+  outline-offset: -4px;
+}
+
+.shortcut, .taskbar__app {
+  touch-action: none;
+}
+
+.shortcut {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 6px;
+  flex: none;
+  pointer-events: auto;
+  color: #fff8f7;
+  font: 700 11px/1.3 var(--vox-font);
+  user-select: none;
+}
+
+.shortcut > span:last-child {
+  padding: 2px 3px;
+  background: var(--sky-top);
+}
+
+.shortcut[data-selected="true"] > span:last-child,
+.shortcut:hover > span:last-child,
+.shortcut:focus-visible > span:last-child {
+  background: #762b54;
+}
+
+.shortcut[data-selected="true"] .shortcut__icon {
+  outline: 2px solid #ffc5e0;
+}
+
+.shortcut:focus-visible {
+  outline-offset: -1px;
+}
+
+.shortcut__icon {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 38px;
+  border: 2px solid;
+  border-color: var(--vox-hi) #291930 #291930 var(--vox-hi);
+  background: #9ab3ac;
+  color: #251a34;
+  box-shadow: 2px 2px 0 #26172b;
+}
+
+.shortcut__icon--portfolio {
+  background: #e9bdbb;
+}
+
+.shortcut__icon--notes {
+  background: #efd39b;
+}
+
+.shortcut__icon--calendar {
+  background: #e9bac8;
+}
+
+.shortcut__icon img, .shortcut__icon svg {
+  width: 26px;
+  height: 26px;
+}
+
+.desktop__windows {
+  position: absolute;
+  inset: 9px 18px 9px 108px;
+  pointer-events: none;
+  z-index: 2;
+}
+
+.window {
+  --app-width: 728px;
+  --app-height: 750px;
+  position: absolute;
+  inset: 0;
+  width: min(100%, var(--window-width, var(--app-width)));
+  height: min(100%, var(--window-height, var(--app-height)));
+  margin: auto;
+  translate: var(--window-x, 0px) var(--window-y, 0px);
+  display: flex;
+  flex-direction: column;
+  pointer-events: auto;
+  border: 2px solid;
+  border-color: var(--vox-hi) var(--vox-dk) var(--vox-dk) var(--vox-hi);
+  box-shadow: 5px 5px 0 #180f2b66;
+}
+
+.window[hidden], .start-menu[hidden] {
+  display: none;
+}
+
+.window--calculator {
+  --app-width: 292px;
+  --app-height: 352px;
+}
+
+.window--notes {
+  --app-width: 410px;
+  --app-height: 360px;
+}
+
+.window--calendar {
+  --app-width: 338px;
+  --app-height: 386px;
+}
+
+.window[data-maximized="true"] {
+  width: 100%;
+  height: 100%;
+  translate: none;
+}
+
+.window__bar {
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  align-items: stretch;
+  gap: 4px;
+  flex: none;
+  min-height: 32px;
+  padding: 3px 4px;
+  border-bottom: 1px solid var(--vox-dk);
+  color: #fff;
+  background: rgb(32 29 38 / 72%);
+  font: 700 13px/1 var(--vox-font);
+}
+
+.window[data-active="true"] .window__bar {
+  background: rgb(94 0 20 / 72%);
+}
+
+.start-menu__title {
+  background:
+    var(--dots) 0 0 / 4px 4px,
+    linear-gradient(90deg, #680013 0 40%, #800010 40% 75%, #941d38 75%);
+}
+
+.window__glass {
+  position: absolute;
+  top: 0;
+  left: 0;
+  max-width: none;
+  opacity: 0.68;
+  pointer-events: none;
+}
+
+.window__title, .window__controls {
+  position: relative;
+}
+
+.window__title {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 7px;
+  padding-left: 3px;
+  white-space: nowrap;
+  overflow: hidden;
+  user-select: none;
+}
+
+.window[data-maximized="false"] .window__title {
+  touch-action: none;
+}
+
+.window__icon, .window__icon > * {
+  width: 16px;
+  height: 16px;
+  flex: none;
+}
+
+.window__controls {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 3px;
+}
+
+.window__control {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 22px;
+  border: 1px solid;
+  border-color: var(--vox-hi) var(--vox-dk) var(--vox-dk) var(--vox-hi);
+  background: var(--vox-silver);
+  color: var(--vox-ink);
+  font: 700 16px/1 var(--vox-font);
+}
+
+.window__control:hover {
+  background: #fff2e9;
+}
+
+.window__control:active {
+  border-color: var(--vox-dk) var(--vox-hi) var(--vox-hi) var(--vox-dk);
+}
+
+.window__control:focus-visible {
+  outline-color: white;
+  outline-offset: 1px;
+}
+
+.window__control--min::before {
+  content: "";
+  width: 8px;
+  height: 2px;
+  margin-top: 6px;
+  background: currentColor;
+}
+
+.window__control--max::before, .window__control--restore::before, .window__control--restore::after {
+  content: "";
+  grid-area: 1 / 1;
+  width: 9px;
+  height: 8px;
+  border: 1px solid currentColor;
+  border-top-width: 2px;
+}
+
+.window__control--restore::before {
+  translate: 1px -1px;
+}
+
+.window__control--restore::after {
+  translate: -1px 1px;
+  background: var(--vox-silver);
+}
+
+.window__resize {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 16px;
+  height: 16px;
+  touch-action: none;
+  background: repeating-linear-gradient(135deg, var(--vox-silver) 0 2px, var(--vox-lo) 2px 3px, var(--vox-hi) 3px 4px);
+  clip-path: polygon(100% 0, 100% 100%, 0 100%);
+}
+
+.window__resize:focus-visible {
+  outline: 0;
+  background: var(--vox-title);
+}
+
+.window__body {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  background: var(--vox-silver);
+}
+
+.taskbar {
+  position: relative;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  padding: 5px max(8px, env(safe-area-inset-right)) max(5px, env(safe-area-inset-bottom))
+    max(8px, env(safe-area-inset-left));
+  border-top: 2px solid var(--vox-hi);
+  background: var(--vox-silver);
+  box-shadow: 0 -2px #332039;
+}
+
+.taskbar img, .taskbar svg {
+  width: 16px;
+  height: 16px;
+  flex: none;
+}
+
+.taskbar__launcher {
+  position: relative;
+  flex: none;
+}
+
+.taskbar__start {
+  padding-inline: 8px 11px;
+}
+
+.start-icon {
+  display: grid;
+  place-items: center;
+  width: calc(10 * var(--desktop-pixel));
+  height: calc(10 * var(--desktop-pixel));
+  flex: none;
+  box-shadow: inset var(--desktop-pixel) var(--desktop-pixel) #fff4d8,
+    inset calc(-1 * var(--desktop-pixel)) calc(-1 * var(--desktop-pixel)) #543b53;
+  background: #422741;
+}
+
+.start-icon::after {
+  content: "";
+  width: calc(8 * var(--desktop-pixel));
+  height: calc(8 * var(--desktop-pixel));
+  background: linear-gradient(180deg, #fff1b8 0 50%, #faa0ad 50%);
+  clip-path: polygon(37.5% 0, 62.5% 0, 62.5% 25%, 75% 25%, 75% 37.5%, 100% 37.5%, 100% 62.5%, 75% 62.5%, 75% 75%, 62.5% 75%, 62.5% 100%, 37.5% 100%, 37.5% 75%, 25% 75%, 25% 62.5%, 0 62.5%, 0 37.5%, 25% 37.5%, 25% 25%, 37.5% 25%);
+}
+
+.taskbar__apps, .taskbar__tray {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.taskbar__apps {
+  flex: 1;
+  min-width: 0;
+  padding-left: 6px;
+  border-left: 1px solid var(--vox-lo);
+  box-shadow: inset 1px 0 var(--vox-hi);
+}
+
+.taskbar__app {
+  justify-content: flex-start;
+  width: min(142px, 100%);
+  min-width: 0;
+}
+
+.taskbar__app span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.taskbar__tray {
+  flex: none;
+}
+
+.taskbar__desktop:disabled {
+  opacity: 0.55;
+}
+
+.taskbar__clock {
+  min-width: 86px;
+  min-height: 34px;
+  padding: 2px 5px;
+  border: 1px solid;
+  border-color: var(--vox-lo) var(--vox-hi) var(--vox-hi) var(--vox-lo);
+  color: var(--vox-ink);
+  font: 700 11px/1.2 var(--vox-font);
+  text-align: center;
+  white-space: nowrap;
+}
+
+.taskbar__clock time {
+  display: grid;
+}
+
+.taskbar__date {
+  color: var(--vox-muted);
+  font-size: 10px;
+  font-weight: 400;
+}
+
+.start-menu {
+  position: absolute;
+  bottom: calc(100% + 5px);
+  left: 0;
+  width: min(238px, calc(100vw - 16px));
+  max-height: calc(100dvh - 64px);
+  overflow: auto;
+  padding: 3px;
+  border: 2px solid;
+  border-color: var(--vox-hi) var(--vox-dk) var(--vox-dk) var(--vox-hi);
+  background: var(--vox-silver);
+  box-shadow: 4px 4px 0 #180f2b66;
+  font: 700 12px/1.2 var(--vox-font);
+}
+
+.start-menu__title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px;
+  margin-bottom: 3px;
+  color: white;
+}
+
+.start-menu__app {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 39px;
+  padding: 6px 9px;
+  text-align: left;
+}
+
+.start-menu__app:hover, .start-menu__app:focus-visible {
+  outline-offset: -2px;
+  background: #743151;
+  color: white;
+}
+
+.start-menu__wallpaper {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 7px;
+  padding: 6px 7px 2px;
+  border-top: 1px solid var(--vox-lo);
+}
+
+.start-menu__wallpaper select {
+  max-width: 110px;
+  min-height: 34px;
+  padding: 3px;
+  border: 1px solid var(--vox-dk);
+  background: var(--vox-well);
+}
+
+.start-menu__reset {
+  margin-top: 4px;
+  border-top: 1px solid var(--vox-lo);
+}
+
+.desktop__modal {
+  position: fixed;
+  inset: 0;
+  z-index: 4;
+  display: grid;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  place-items: center;
+  padding: 12px;
+  background: rgb(25 16 32 / 48%);
+}
+
+.desktop-dialog {
+  width: min(100%, 380px);
+  max-height: 100%;
+  overflow: auto;
+  border: 2px solid;
+  border-color: var(--vox-hi) var(--vox-dk) var(--vox-dk) var(--vox-hi);
+  background: var(--vox-silver);
+  color: var(--vox-ink);
+  box-shadow: 4px 4px 0 rgb(0 0 0 / 30%);
+}
+
+.desktop-dialog__title {
+  padding: 6px 9px;
+  background: var(--vox-title);
+  color: #fff;
+  font: 700 13px/1.3 var(--vox-font);
+}
+
+.desktop-dialog__body {
+  display: grid;
+  gap: 12px;
+  padding: 12px;
+}
+
+.desktop-dialog__body [role="alert"] {
+  color: var(--vox-title);
+}
+
+.desktop-dialog__actions {
+  display: flex;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.desktop-dialog__actions .btn {
+  min-height: 44px;
+}
+
+.reset-dialog__confirm {
+  color: var(--vox-title);
+}
+
+.calculator {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 10px 17px;
+}
+
+.calculator:focus-visible {
+  outline-offset: -3px;
+}
+
+.calculator__display {
+  display: grid;
+  flex: none;
+  justify-items: end;
+  gap: 2px;
+  min-height: 67px;
+  padding: 5px 9px;
+  overflow: hidden;
+  border: 2px solid;
+  border-color: var(--vox-lo) var(--vox-hi) var(--vox-hi) var(--vox-lo);
+  background: #cbd6b4;
+  color: #243925;
+  font-family: var(--vox-font);
+  font-variant-numeric: tabular-nums;
+}
+
+.calculator__operation {
+  min-height: 1.2em;
+  font-size: 12px;
+}
+
+.calculator__display output {
+  font-size: clamp(18px, 6vw, 24px);
+  line-height: 1.1;
+}
+
+.calculator__keys {
+  display: grid;
+  flex: 1;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-auto-rows: minmax(38px, 1fr);
+  gap: 4px;
+}
+
+.calculator__keys .btn {
+  font-size: 15px;
+}
+
+.calculator__keys [data-key="0"] {
+  grid-column: span 2;
+}
+
+.calculator__keys [data-key="="] {
+  background: #803755;
+  color: #fff;
+}
+
+.calendar {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 9px 10px 16px;
+  font-family: var(--vox-font);
+}
+
+.calendar__navigation {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 4px;
+  text-align: center;
+}
+
+.calendar__navigation h2 {
+  color: var(--vox-ink);
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.calendar__navigation .btn {
+  min-width: 36px;
+  font-size: 19px;
+}
+
+.calendar__grid {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+  background: var(--vox-well);
+  color: var(--vox-ink);
+  text-align: center;
+}
+
+.calendar__grid th, .calendar__grid td {
+  border: 1px solid #b9b4ab;
+}
+
+.calendar__grid th {
+  height: 25px;
+  background: var(--vox-silver-alt);
+  font-size: 11px;
+}
+
+.calendar__grid time {
+  display: grid;
+  place-items: center;
+  min-height: 30px;
+  font-size: 13px;
+}
+
+.calendar__grid [data-outside-month="true"] {
+  color: var(--vox-muted);
+  background: #eeeae3;
+}
+
+.calendar__grid [aria-current="date"] {
+  background: var(--vox-title);
+  color: white;
+  font-weight: 700;
+}
+
+.calendar__today {
+  align-self: flex-end;
+}
+
+.notes {
+  display: flex;
+  padding: 7px;
+}
+
+.notes textarea {
+  flex: 1;
+  min-width: 0;
+  width: 100%;
+  resize: none;
+  padding: 8px;
+  border: 2px solid;
+  border-color: var(--vox-lo) var(--vox-hi) var(--vox-hi) var(--vox-lo);
+  background: #fff7da;
+  color: var(--vox-ink);
+  font: 16px/1.5 var(--vox-font);
+}
+
+.notes textarea:focus-visible {
+  outline-offset: -4px;
+}
+
+@media (max-width: 720px) {
+  .desktop__shortcuts {
+    --shortcut-width: 78px;
+    --shortcut-height: 76px;
+    inset: 12px 6px;
+  }
+
+  .desktop__workspace:has(.window[data-active="true"]:not([hidden])) .desktop__shortcuts,
+  .window[data-active="false"],
+  .window__control--max,
+  .window__control--restore,
+  .window__resize {
+    display: none;
+  }
+
+  .desktop__windows {
+    inset: 0;
+  }
+
+  .window {
+    width: 100%;
+    height: 100%;
+    translate: none;
+    box-shadow: none;
+  }
+
+  .window--calculator, .window--calculator[data-maximized="true"],
+  .window--calendar, .window--calendar[data-maximized="true"] {
+    width: min(100% - 16px, 350px);
+    height: min(100% - 16px, 410px);
+  }
+
+  .window[data-maximized="false"] .window__title {
+    touch-action: auto;
+  }
+
+  .window__control {
+    width: 44px;
+    height: 44px;
+  }
+
+  .taskbar {
+    gap: 5px;
+  }
+
+  .taskbar .btn {
+    min-height: 44px;
+  }
+
+  .taskbar__apps {
+    padding-left: 4px;
+    gap: 3px;
+  }
+
+  .taskbar__clock {
+    min-width: 58px;
+    min-height: 44px;
+    font-size: 10px;
+  }
+
+  .start-menu__app, .start-menu__wallpaper select,
+  .calendar .btn {
+    min-height: 44px;
+  }
+
+  .calendar__navigation .btn {
+    min-width: 44px;
+  }
+
+  .calculator__keys {
+    grid-auto-rows: minmax(44px, 1fr);
+  }
+}
+
+@media (max-width: 530px) {
+  .taskbar__app {
+    width: 44px;
+    justify-content: center;
+    padding-inline: 0;
+  }
+
+  .taskbar__app span {
+    display: none;
+  }
+
+  .taskbar__access, .taskbar__desktop {
+    width: 36px;
+    padding: 0;
+  }
+}
+
+
+/* Use the same contrast and track colors with both scrollbar styling APIs. */
+.window__body, .start-menu, .notes textarea {
+  scrollbar-color: var(--vox-lo) #ebe6dc;
+  scrollbar-width: thin;
+}
+
+@supports not (scrollbar-color: auto) {
+  :is(.window__body, .start-menu, .notes textarea)::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+
+  :is(.window__body, .start-menu, .notes textarea)::-webkit-scrollbar-track {
+    background: #ebe6dc;
+  }
+
+  :is(.window__body, .start-menu, .notes textarea)::-webkit-scrollbar-thumb {
+    border: 1px solid;
+    border-color: var(--vox-hi) var(--vox-dk) var(--vox-dk) var(--vox-hi);
+    background: var(--vox-lo);
+  }
+}
+
+@media (forced-colors: active) {
+  .window__body, .start-menu, .notes textarea {
+    scrollbar-color: auto;
+  }
+}

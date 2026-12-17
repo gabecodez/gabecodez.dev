@@ -1,4 +1,5 @@
 import {
+  useImperativeHandle,
   useLayoutEffect,
   useRef,
   useState,
@@ -6,149 +7,130 @@ import {
   type KeyboardEvent,
   type PointerEvent,
   type ReactNode,
+  type Ref,
 } from "react";
-import logo from "../logo.svg";
 
 type Position = { x: number; y: number };
 type Geometry = Position & { width?: number; height?: number };
-type Visibility = "open" | "minimized" | "closed";
 type Gesture = {
   id: number;
   kind: "move" | "resize";
   pointer: Position;
-  origin: Geometry;
   bounds: DOMRect;
   moved: boolean;
 };
 
-const defaultGeometry: Geometry = { x: 0, y: 0 };
+export type WindowArrangement = {
+  adjust: (dx: number, dy: number, resize: boolean) => string;
+};
+
+type DesktopWindowProps = {
+  arrangementRef?: Ref<WindowArrangement>;
+  id: string;
+  title: string;
+  icon: ReactNode;
+  active: boolean;
+  hidden?: boolean;
+  layer: number;
+  initialPosition: Position;
+  onActivate: () => void;
+  onMinimize: () => void;
+  onClose: () => void;
+  children: ReactNode;
+};
 
 function clamp(value: number, min: number, max: number) {
   return Math.min(Math.max(value, min), max);
 }
 
-function constrainPosition(element: HTMLElement, position: Position): Position {
-  const { clientWidth, clientHeight } = document.documentElement;
-  const margin = Math.max(0, (clientWidth - element.offsetWidth) / 2);
-  const titleHeight = element.firstElementChild?.clientHeight ?? 0;
-
-  return {
-    x: clamp(position.x, -margin, margin),
-    y: clamp(
-      position.y,
-      -element.offsetTop,
-      Math.max(0, clientHeight - element.offsetTop - titleHeight - 8),
-    ),
-  };
-}
-
-function resizeWindow(
-  element: HTMLElement,
-  geometry: Geometry,
-  bounds: DOMRect,
-  dx: number,
-  dy: number,
-): Geometry {
-  const { clientWidth, clientHeight } = document.documentElement;
-  const desktop = element.parentElement;
-  const padding = desktop
-    ? parseFloat(getComputedStyle(desktop).paddingLeft)
-    : 0;
-  const availableWidth = clientWidth - padding * 2;
-  const maxWidth = Math.min(availableWidth, clientWidth - bounds.left);
-  const width = clamp(bounds.width + dx, Math.min(300, maxWidth), maxWidth);
-  const height = clamp(
-    bounds.height + dy,
-    180,
-    Math.max(clientHeight, bounds.height),
-  );
-
-  return {
-    x: geometry.x + (width - bounds.width) / 2,
-    y: geometry.y,
-    width,
-    height,
-  };
-}
-
-export function DesktopWindow({ children }: { children: ReactNode }) {
-  const [visibility, setVisibility] = useState<Visibility>("open");
+export function DesktopWindow({
+  arrangementRef,
+  id,
+  title,
+  icon,
+  active,
+  hidden,
+  layer,
+  initialPosition,
+  onActivate,
+  onMinimize,
+  onClose,
+  children,
+}: DesktopWindowProps) {
+  const [geometry, setGeometry] = useState<Geometry>(initialPosition);
   const [maximized, setMaximized] = useState(false);
-  const [geometry, setGeometry] = useState(defaultGeometry);
   const [moving, setMoving] = useState(false);
-  const windowRef = useRef<HTMLElement>(null);
-  const minimizeRef = useRef<HTMLButtonElement>(null);
-  const launcherRef = useRef<HTMLButtonElement>(null);
-  const focusAfterChange = useRef(false);
+  const ref = useRef<HTMLElement>(null);
   const gesture = useRef<Gesture | null>(null);
   const suppressDoubleClick = useRef(false);
-  const savedScroll = useRef({ page: 0, body: 0 });
 
   useLayoutEffect(() => {
-    const element = windowRef.current;
-    if (!element) return;
+    const element = ref.current;
+    const area = element?.parentElement;
+    if (!element || !area || hidden || maximized) return;
 
-    if (focusAfterChange.current) {
-      focusAfterChange.current = false;
-      if (visibility === "open") {
-        minimizeRef.current?.focus({ preventScroll: true });
-        window.scrollTo(0, savedScroll.current.page);
-        const body = element.querySelector(".window__body");
-        if (body) body.scrollTop = savedScroll.current.body;
-      } else {
-        launcherRef.current?.focus({ preventScroll: true });
-      }
-    }
-
-    if (visibility !== "open" || maximized) return;
-
-    const fitWindow = () => {
+    const fit = () => {
+      if (!element.offsetWidth) return;
+      const maxX = Math.max(0, (area.clientWidth - element.offsetWidth) / 2);
+      const maxY = Math.max(0, (area.clientHeight - element.offsetHeight) / 2);
       setGeometry((current) => {
-        const position = constrainPosition(element, current);
-        return position.x === current.x && position.y === current.y
-          ? current
-          : { ...current, ...position };
+        const x = clamp(current.x, -maxX, maxX);
+        const y = clamp(current.y, -maxY, maxY);
+        return x === current.x && y === current.y ? current : { ...current, x, y };
       });
     };
 
-    fitWindow();
-    window.addEventListener("resize", fitWindow);
-    return () => window.removeEventListener("resize", fitWindow);
-  }, [visibility, maximized]);
+    fit();
+    const observer = new ResizeObserver(fit);
+    observer.observe(area);
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [hidden, maximized]);
 
-  function hideWindow(next: "minimized" | "closed") {
-    const body = windowRef.current?.querySelector(".window__body");
-    savedScroll.current =
-      next === "minimized"
-        ? { page: window.scrollY, body: body?.scrollTop ?? 0 }
-        : { page: 0, body: 0 };
-    if (next === "closed") {
-      setGeometry(defaultGeometry);
-      setMaximized(false);
+  function updateGeometry(bounds: DOMRect, dx: number, dy: number, resize: boolean) {
+    const area = ref.current?.parentElement?.getBoundingClientRect();
+    if (!area) return;
+
+    const maxWidth = Math.max(0, area.right - bounds.left);
+    const maxHeight = Math.max(0, area.bottom - bounds.top);
+    const width = resize ? clamp(bounds.width + dx, Math.min(300, maxWidth), maxWidth) : bounds.width;
+    const height = resize ? clamp(bounds.height + dy, Math.min(240, maxHeight), maxHeight) : bounds.height;
+    const left = clamp(bounds.left + (resize ? 0 : dx), area.left, area.right - width);
+    const top = clamp(bounds.top + (resize ? 0 : dy), area.top, area.bottom - height);
+
+    setGeometry((current) => ({
+      x: left - area.left - (area.width - width) / 2,
+      y: top - area.top - (area.height - height) / 2,
+      width: resize ? width : current.width,
+      height: resize ? height : current.height,
+    }));
+    return { left: left - area.left, top: top - area.top, width, height };
+  }
+
+  function adjust(dx: number, dy: number, resize: boolean) {
+    const element = ref.current;
+    if (!element || hidden || maximized || matchMedia("(max-width: 720px)").matches) {
+      return "Move and resize are available for restored windows on larger screens.";
     }
-    focusAfterChange.current = true;
-    setVisibility(next);
+    const bounds = updateGeometry(element.getBoundingClientRect(), dx, dy, resize);
+    if (!bounds) return "Window position is unavailable.";
+    return resize
+      ? `${title}: ${Math.round(bounds.width)} pixels wide and ${Math.round(bounds.height)} pixels tall.`
+      : `${title}: ${Math.round(bounds.left)} pixels from the left and ${Math.round(bounds.top)} from the top.`;
   }
 
-  function toggleMaximize() {
-    setMaximized((current) => !current);
-    window.scrollTo(0, 0);
-  }
+  useImperativeHandle(arrangementRef, () => ({ adjust }));
 
-  function startGesture(
-    event: PointerEvent<HTMLElement>,
-    kind: Gesture["kind"],
-  ) {
-    const element = windowRef.current;
+  function startGesture(event: PointerEvent<HTMLElement>, kind: Gesture["kind"]) {
+    const element = ref.current;
     if (!element || !event.isPrimary || event.button !== 0) return;
     suppressDoubleClick.current = false;
-    if (maximized) return;
+    if (maximized || matchMedia("(max-width: 720px)").matches) return;
 
     gesture.current = {
       id: event.pointerId,
       kind,
       pointer: { x: event.clientX, y: event.clientY },
-      origin: geometry,
       bounds: element.getBoundingClientRect(),
       moved: false,
     };
@@ -157,27 +139,15 @@ export function DesktopWindow({ children }: { children: ReactNode }) {
 
   function updateGesture(event: PointerEvent<HTMLElement>) {
     const start = gesture.current;
-    const element = windowRef.current;
-    if (!start || start.id !== event.pointerId || !element) return;
-
+    if (!start || start.id !== event.pointerId) return;
     const dx = event.clientX - start.pointer.x;
     const dy = event.clientY - start.pointer.y;
     if (!start.moved && Math.hypot(dx, dy) < 3) return;
+
     start.moved = true;
     suppressDoubleClick.current = true;
-
-    if (start.kind === "resize") {
-      setGeometry(resizeWindow(element, start.origin, start.bounds, dx, dy));
-    } else {
-      setMoving(true);
-      setGeometry({
-        ...start.origin,
-        ...constrainPosition(element, {
-          x: start.origin.x + dx,
-          y: start.origin.y + dy,
-        }),
-      });
-    }
+    if (start.kind === "move") setMoving(true);
+    updateGeometry(start.bounds, dx, dy, start.kind === "resize");
   }
 
   function endGesture(event: PointerEvent<HTMLElement>) {
@@ -186,9 +156,7 @@ export function DesktopWindow({ children }: { children: ReactNode }) {
     setMoving(false);
   }
 
-  function resizeWithKeyboard(event: KeyboardEvent<HTMLButtonElement>) {
-    const element = windowRef.current;
-    if (!element) return;
+  function adjustWithKeyboard(event: KeyboardEvent<HTMLElement>, resize: boolean) {
     const steps: Record<string, Position> = {
       ArrowLeft: { x: -16, y: 0 },
       ArrowRight: { x: 16, y: 0 },
@@ -196,32 +164,18 @@ export function DesktopWindow({ children }: { children: ReactNode }) {
       ArrowDown: { x: 0, y: 16 },
     };
     const step = steps[event.key];
-    if (!step) return;
-
+    if (!step || maximized || matchMedia("(max-width: 720px)").matches) return;
     event.preventDefault();
-    setGeometry(
-      resizeWindow(
-        element,
-        geometry,
-        element.getBoundingClientRect(),
-        step.x,
-        step.y,
-      ),
-    );
+    adjust(step.x, step.y, resize);
   }
 
-  const expanded = visibility === "open" && maximized;
-  const offsets =
-    visibility === "open" && !expanded
-      ? ({
-          "--window-x": `${geometry.x}px`,
-          "--window-y": `${geometry.y}px`,
-          "--window-width":
-            geometry.width === undefined ? undefined : `${geometry.width}px`,
-          "--window-height":
-            geometry.height === undefined ? undefined : `${geometry.height}px`,
-        } as CSSProperties)
-      : undefined;
+  const style = {
+    zIndex: layer,
+    "--window-x": `${geometry.x}px`,
+    "--window-y": `${geometry.y}px`,
+    "--window-width": geometry.width === undefined ? undefined : `${geometry.width}px`,
+    "--window-height": geometry.height === undefined ? undefined : `${geometry.height}px`,
+  } as CSSProperties;
   const gestureHandlers = {
     onPointerMove: updateGesture,
     onPointerUp: endGesture,
@@ -229,111 +183,85 @@ export function DesktopWindow({ children }: { children: ReactNode }) {
     onLostPointerCapture: endGesture,
   };
   const maximizeLabel = maximized ? "Restore window size" : "Maximize window";
-  const launcherLabel =
-    visibility === "minimized"
-      ? "Restore gabecodez.dev window"
-      : "Open gabecodez.dev window";
+
+  const WindowElement = id === "portfolio" ? "main" : "section";
 
   return (
-    <div
-      className={expanded ? "desktop desktop--maximized" : "desktop"}
-      style={offsets}
+    <WindowElement
+      ref={ref}
+      id={`${id}-window`}
+      className={`window window--${id}`}
+      aria-labelledby={`${id}-title`}
+      aria-keyshortcuts={maximized ? undefined : "Alt+ArrowLeft Alt+ArrowRight Alt+ArrowUp Alt+ArrowDown"}
+      data-active={active}
+      data-maximized={maximized}
+      hidden={hidden}
+      tabIndex={-1}
+      style={style}
+      onPointerDown={onActivate}
+      onFocusCapture={onActivate}
+      onKeyDown={(event) => {
+        if (event.altKey && !event.defaultPrevented) adjustWithKeyboard(event, false);
+      }}
     >
-      <main
-        ref={windowRef}
-        id="portfolio-window"
-        className={
-          expanded || geometry.height !== undefined
-            ? "window window--sized"
-            : "window"
-        }
-        aria-label="Gabe Sullivan's portfolio"
-        hidden={visibility !== "open"}
-      >
-        <header className="window__bar">
-          <span
-            className="window__title"
-            data-moving={moving || undefined}
-            onPointerDown={(event) => startGesture(event, "move")}
-            onDoubleClick={() => {
-              if (!suppressDoubleClick.current) toggleMaximize();
-            }}
-            {...gestureHandlers}
-          >
-            <img
-              className="window__icon pixel"
-              src={logo}
-              alt=""
-              width={16}
-              height={16}
-              draggable={false}
-            />
-            gabecodez.dev
-          </span>
-          <div className="window__controls">
-            <button
-              ref={minimizeRef}
-              type="button"
-              className="window__control window__control--min"
-              aria-label="Minimize window"
-              title="Minimize window"
-              onClick={() => hideWindow("minimized")}
-            />
-            <button
-              type="button"
-              className={
-                maximized
-                  ? "window__control window__control--restore"
-                  : "window__control window__control--max"
-              }
-              aria-label={maximizeLabel}
-              title={maximizeLabel}
-              onClick={toggleMaximize}
-            />
-            <button
-              type="button"
-              className="window__control window__control--close"
-              aria-label="Close window"
-              title="Close window"
-              onClick={() => hideWindow("closed")}
-            >
-              ×
-            </button>
-          </div>
-        </header>
-        {children}
-        {!maximized && (
+      <header className="window__bar">
+        <canvas className="window__glass pixel" aria-hidden="true" />
+        <span
+          id={`${id}-title`}
+          className="window__title"
+          data-moving={moving || undefined}
+          onPointerDown={(event) => startGesture(event, "move")}
+          onDoubleClick={() => {
+            if (!suppressDoubleClick.current && !matchMedia("(max-width: 720px)").matches) {
+              setMaximized((current) => !current);
+            }
+          }}
+          {...gestureHandlers}
+        >
+          {icon}
+          {title}
+        </span>
+        <div className="window__controls">
           <button
             type="button"
-            className="window__resize"
-            aria-label="Resize window with arrow keys"
-            title="Resize window"
-            onPointerDown={(event) => startGesture(event, "resize")}
-            onKeyDown={resizeWithKeyboard}
-            {...gestureHandlers}
+            className="window__control window__control--min"
+            aria-label="Minimize window"
+            aria-describedby={`${id}-title`}
+            title="Minimize window"
+            onClick={onMinimize}
           />
-        )}
-      </main>
-      {visibility !== "open" && (
-        <div className="taskbar">
           <button
-            ref={launcherRef}
             type="button"
-            className="btn"
-            aria-controls="portfolio-window"
-            aria-label={launcherLabel}
-            onClick={() => {
-              focusAfterChange.current = true;
-              setVisibility("open");
-            }}
+            className={`window__control window__control--${maximized ? "restore" : "max"}`}
+            aria-label={maximizeLabel}
+            aria-describedby={`${id}-title`}
+            title={maximizeLabel}
+            onClick={() => setMaximized((current) => !current)}
+          />
+          <button
+            type="button"
+            className="window__control window__control--close"
+            aria-label="Close window"
+            aria-describedby={`${id}-title`}
+            title="Close window"
+            onClick={onClose}
           >
-            <img className="pixel" src={logo} alt="" width={16} height={16} />
-            {visibility === "minimized"
-              ? "Restore gabecodez.dev"
-              : "Open gabecodez.dev"}
+            ×
           </button>
         </div>
+      </header>
+      {children}
+      {!maximized && (
+        <button
+          type="button"
+          className="window__resize"
+          aria-label="Resize window with arrow keys"
+          title="Resize window"
+          onPointerDown={(event) => startGesture(event, "resize")}
+          onKeyDown={(event) => adjustWithKeyboard(event, true)}
+          {...gestureHandlers}
+        />
       )}
-    </div>
+    </WindowElement>
   );
 }

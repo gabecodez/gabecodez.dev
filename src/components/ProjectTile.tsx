@@ -32,6 +32,7 @@ export function ProjectTile({
       <a
         className={wide ? "project project--row" : "project"}
         href={href}
+        tabIndex={0}
         target="_blank"
         rel="noopener noreferrer"
       >
@@ -39,7 +40,7 @@ export function ProjectTile({
           <img
             className="project__logo pixel"
             src={logoSrc}
-            alt={`${name} logo`}
+            alt=""
             draggable={false}
           />
         </span>
