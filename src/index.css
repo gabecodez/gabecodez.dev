@@ -158,6 +158,31 @@ button, select {
   min-width: 0;
 }
 
+.tile--with-source {
+  flex-direction: column;
+}
+
+.tile--with-source .project {
+  flex: 1;
+}
+
+.project__source {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-end;
+  gap: 5px;
+  min-height: 26px;
+  padding: 3px 8px;
+  color: var(--vox-accent);
+  font-size: 12px;
+}
+
+.project__symbol {
+  width: 30px;
+  height: 30px;
+  color: var(--vox-accent);
+}
+
 .tile--wide {
   grid-column: 1 / -1;
 }
