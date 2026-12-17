@@ -44,8 +44,8 @@ function StartIcon() {
 }
 
 const timeFormat = new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit" });
-const shortDateFormat = new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric" });
-const longDateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: "full" });
+const shortDateFormat = new Intl.DateTimeFormat(undefined, { calendar: "gregory", month: "short", day: "numeric" });
+const longDateFormat = new Intl.DateTimeFormat(undefined, { calendar: "gregory", dateStyle: "full" });
 
 function Clock({ onOpen }: { onOpen: () => void }) {
   const [now, setNow] = useState(() => new Date());

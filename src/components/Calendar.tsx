@@ -1,7 +1,7 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
-const monthFormat = new Intl.DateTimeFormat(undefined, { month: "long", year: "numeric" });
-const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: "full" });
+const monthFormat = new Intl.DateTimeFormat(undefined, { calendar: "gregory", month: "long", year: "numeric" });
+const dateFormat = new Intl.DateTimeFormat(undefined, { calendar: "gregory", dateStyle: "full" });
 const dayFormat = new Intl.DateTimeFormat(undefined, { weekday: "short" });
 const longDayFormat = new Intl.DateTimeFormat(undefined, { weekday: "long" });
 const weekdays = Array.from({ length: 7 }, (_, day) => new Date(2024, 0, day + 7));
@@ -13,12 +13,31 @@ function dateKey(date: Date) {
 }
 
 export function Calendar() {
-  const today = new Date();
+  const [today, setToday] = useState(() => new Date());
   const [view, setView] = useState(() => new Date(today.getFullYear(), today.getMonth(), 1));
   const year = view.getFullYear();
   const month = view.getMonth();
   const firstDay = 1 - view.getDay();
   const todayKey = dateKey(today);
+
+  useEffect(() => {
+    let timer: number;
+
+    function syncDate() {
+      window.clearTimeout(timer);
+      const now = new Date();
+      setToday(now);
+      const midnight = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+      timer = window.setTimeout(syncDate, midnight.getTime() - now.getTime());
+    }
+
+    syncDate();
+    document.addEventListener("visibilitychange", syncDate);
+    return () => {
+      window.clearTimeout(timer);
+      document.removeEventListener("visibilitychange", syncDate);
+    };
+  }, []);
 
   function changeMonth(offset: number) {
     setView((current) => new Date(current.getFullYear(), current.getMonth() + offset, 1));
@@ -57,7 +76,11 @@ export function Calendar() {
           ))}
         </tbody>
       </table>
-      <button className="btn calendar__today" type="button" onClick={() => setView(new Date(today.getFullYear(), today.getMonth(), 1))}>
+      <button className="btn calendar__today" type="button" onClick={() => {
+        const now = new Date();
+        setToday(now);
+        setView(new Date(now.getFullYear(), now.getMonth(), 1));
+      }}>
         Today
       </button>
     </div>
