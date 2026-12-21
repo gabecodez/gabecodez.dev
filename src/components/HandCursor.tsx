@@ -5,6 +5,10 @@ import typingSprite from "../assets/typing-hands.png";
 
 const frameWidth = 25;
 const frameHeight = 28;
+const transitionSteps = 8;
+const tiltCenter = 4;
+const tiltAngle = .05;
+const keyDepths = 6;
 const tip = { x: 3, y: 3 };
 const grip = { x: 9, y: 10 };
 const center = { x: 10, y: 10 };
@@ -20,6 +24,9 @@ type Press = { id: number; kind: "click" | "grab"; start: number; released: numb
 type Hotspot = { x: number; y: number };
 type PoseFrame = { pose: CursorPose; frame: number; axis: ResizeAxis };
 type Transition = { from: PoseFrame; start: number; duration: number };
+type PointerPosition = { x: number; y: number; buttons: number };
+type KeyTap = { start: number; from: number };
+type Typing = { field: HTMLElement; start: number; time: number; strike: number; left?: KeyTap; right?: KeyTap };
 const typingLinger = 520;
 
 function interpolateHotspot(from: Hotspot, to: Hotspot, fraction: number): Hotspot {
@@ -34,12 +41,23 @@ function atlasCell(from: number, to: number, key: number) {
   const last = Math.max(from, to);
   // The sheet stores the upper triangle of the pose pairs in row order.
   const precedingPairs = first * (2 * Object.keys(handFrames).length - first - 1) / 2;
-  return (precedingPairs + last - first - 1) * 3 + (from < to ? key - 1 : 3 - key);
+  const inBetween = transitionSteps - 1;
+  return (precedingPairs + last - first - 1) * inBetween + (from < to ? key - 1 : inBetween - key);
 }
 
-function typingFrame(strike: number, elapsed: number) {
-  if (elapsed >= 165) return 0;
-  return (strike % 2 ? 1 : 3) + (elapsed >= 75 ? 1 : 0);
+function tapDepth(tap: KeyTap | undefined, now: number) {
+  if (!tap) return 0;
+  const elapsed = Math.max(0, now - tap.start);
+  const attack = Math.min(1, elapsed / 48);
+  const release = Math.max(0, Math.min(1, (174 - elapsed) / 126));
+  const amount = (tap.from + (1 - tap.from) * attack * (2 - attack)) * release * release * (3 - 2 * release);
+  return amount;
+}
+
+function typingFrame(typing: Typing, now: number) {
+  const left = Math.round(tapDepth(typing.left, now) * keyDepths);
+  const right = Math.round(tapDepth(typing.right, now) * keyDepths);
+  return left + right * (keyDepths + 1);
 }
 
 function pressPose(press: Press, now: number, resting: HandPose): HandPose {
@@ -136,6 +154,7 @@ export function HandCursor({ pixelSize, motion }: { pixelSize: number; motion: b
     const typingCanvas = typing;
     const root = desktop;
     const context = ctx;
+    context.imageSmoothingEnabled = false;
     const typingContext = typingCtx;
     const image = new Image();
     const transitionImage = new Image();
@@ -144,13 +163,13 @@ export function HandCursor({ pixelSize, motion }: { pixelSize: number; motion: b
     transitionImage.src = transitionSprite;
     typingImage.src = typingSprite;
     const compact = matchMedia("(max-width: 720px)");
-    let pointer: { x: number; y: number; buttons: number } | null = null;
+    let pointer: PointerPosition | null = null;
     let heldHandle: { id: number; pose: "grab" | "resize"; axis?: ResizeAxis } | null = null;
     let press: Press | null = null;
     let animation = 0;
     let goal: PoseFrame | undefined;
     let transition: Transition | undefined;
-    let keystroke: { field: HTMLElement; start: number; time: number; strike: number } | undefined;
+    let keystroke: Typing | undefined;
     let lastTypingKey = "";
     let lean = 0;
     let swing = 0;
@@ -159,23 +178,30 @@ export function HandCursor({ pixelSize, motion }: { pixelSize: number; motion: b
     let ready = image.complete && image.naturalWidth > 0;
 
     function drawHand(pose: HandPose, tilt: number, y = 0) {
-      context.drawImage(image, handFrames[pose] * frameWidth, tilt * frameHeight, frameWidth, frameHeight,
+      context.drawImage(image, handFrames[pose] * frameWidth, Math.round(tilt) * frameHeight, frameWidth, frameHeight,
         0, y, frameWidth, frameHeight);
     }
 
     function drawBetweenHands(from: HandPose, to: HandPose, progress: number, tilt: number, y = 0) {
-      const key = Math.round(progress * 4);
-      if (from === to || key === 0 || key === 4 || !transitionImage.naturalWidth) {
-        const pose = key < 2 ? from : to;
+      const key = Math.round(progress * transitionSteps);
+      if (from === to || key === 0 || key === transitionSteps || !transitionImage.naturalWidth) {
+        const pose = progress < .5 ? from : to;
         drawHand(pose, tilt, y);
         return hotspotFor(pose);
       }
 
       const cell = atlasCell(handFrames[from], handFrames[to], key);
       const columns = transitionImage.naturalWidth / frameWidth;
+      const hotspot = interpolateHotspot(hotspotFor(from), hotspotFor(to), key / transitionSteps);
+      // Keep the current sway during the articulated frames. This transform
+      // happens on the logical canvas, before the pixel-art upscaling.
+      context.save();
+      context.translate(hotspot.x, hotspot.y + y);
+      context.rotate((tilt - tiltCenter) * tiltAngle);
       context.drawImage(transitionImage, cell % columns * frameWidth, Math.floor(cell / columns) * frameHeight,
-        frameWidth, frameHeight, 0, y, frameWidth, frameHeight);
-      return interpolateHotspot(hotspotFor(from), hotspotFor(to), key / 4);
+        frameWidth, frameHeight, -hotspot.x, -hotspot.y, frameWidth, frameHeight);
+      context.restore();
+      return hotspot;
     }
 
     function drawPose({ pose, axis, frame }: PoseFrame) {
@@ -194,13 +220,14 @@ export function HandCursor({ pixelSize, motion }: { pixelSize: number; motion: b
 
     function drawTransition(from: PoseFrame, to: PoseFrame, progress: number) {
       if (isHandPose(from.pose) && isHandPose(to.pose)) {
-        return drawBetweenHands(from.pose, to.pose, progress, progress < .5 ? from.frame : to.frame);
+        const eased = progress * progress * (3 - 2 * progress);
+        return drawBetweenHands(from.pose, to.pose, eased, from.frame + (to.frame - from.frame) * progress);
       }
       if (progress < .5) return drawEntry(from, 1 - progress * 2);
       return drawEntry(to, progress * 2 - 1);
     }
 
-    function drawTypingBesideField(field: HTMLElement, frame: number, entrance: number) {
+    function drawTypingHands(field: HTMLElement, at: PointerPosition | null, frame: number, entrance: number) {
       const bounds = field.getBoundingClientRect();
       if (!bounds.width || !bounds.height) {
         typingCanvas.hidden = true;
@@ -213,12 +240,22 @@ export function HandCursor({ pixelSize, motion }: { pixelSize: number; motion: b
       const top = viewport?.offsetTop ?? 0;
       const right = left + (viewport?.width ?? window.innerWidth);
       const bottom = top + (viewport?.height ?? window.innerHeight);
-      const fitRight = bounds.right + width <= right;
-      const fitBelow = bounds.bottom + height <= bottom;
-      const x = fitRight ? bounds.right : bounds.right - width;
-      const y = fitRight ? bounds.top : fitBelow ? bounds.bottom : bounds.top - height;
+      let x: number;
+      let y: number;
+      if (at) {
+        x = at.x - width / 2;
+        // The fingers start below the sprite's top edge. Tuck the hands
+        // near the pointer and flip the pair above it at the bottom edge.
+        const below = at.y - 5 * pixelSize;
+        y = below + height <= bottom ? below : at.y - height - 2 * pixelSize;
+      } else {
+        const fitRight = bounds.right + width <= right;
+        const fitBelow = bounds.bottom + height <= bottom;
+        x = fitRight ? bounds.right : bounds.right - width;
+        y = fitRight ? bounds.top : fitBelow ? bounds.bottom : bounds.top - height;
+      }
       const snap = (position: number, min: number, max: number) =>
-        Math.max(Math.ceil(min / pixelSize), Math.floor(Math.min(position, max) / pixelSize)) * pixelSize;
+        Math.max(Math.ceil(min / pixelSize), Math.min(Math.round(position / pixelSize), Math.floor(max / pixelSize))) * pixelSize;
       typingCanvas.style.left = `${snap(x, left, right - width)}px`;
       typingCanvas.style.top = `${snap(y, top, bottom - height)}px`;
 
@@ -227,11 +264,13 @@ export function HandCursor({ pixelSize, motion }: { pixelSize: number; motion: b
       const drop = Math.round((1 - entrance) * 3);
       const key = `${frame}:${spread}:${drop}`;
       if (key !== lastTypingKey) {
-        const start = frame * frameWidth;
+        const columns = keyDepths + 1;
+        const sourceX = frame % columns * frameWidth;
+        const sourceY = Math.floor(frame / columns) * frameHeight;
         const split = 12;
         typingContext.clearRect(0, 0, frameWidth, frameHeight);
-        typingContext.drawImage(typingImage, start, 0, split, frameHeight, -spread, drop, split, frameHeight);
-        typingContext.drawImage(typingImage, start + split, 0, frameWidth - split, frameHeight,
+        typingContext.drawImage(typingImage, sourceX, sourceY, split, frameHeight, -spread, drop, split, frameHeight);
+        typingContext.drawImage(typingImage, sourceX + split, sourceY, frameWidth - split, frameHeight,
           split + spread, drop, frameWidth - split, frameHeight);
         lastTypingKey = key;
       }
@@ -248,7 +287,8 @@ export function HandCursor({ pixelSize, motion }: { pixelSize: number; motion: b
       if (keystroke && typingImage.naturalWidth) {
         const elapsed = now - keystroke.time;
         const entrance = Math.max(0, Math.min(1, (now - keystroke.start) / 85, (typingLinger - elapsed) / 85));
-        drawTypingBesideField(keystroke.field, typingFrame(keystroke.strike, elapsed), entrance);
+        drawTypingHands(keystroke.field, target && root.contains(target) ? pointer : null,
+          typingFrame(keystroke, now), entrance);
       } else {
         typingCanvas.hidden = true;
       }
@@ -308,11 +348,10 @@ export function HandCursor({ pixelSize, motion }: { pixelSize: number; motion: b
         lean = 0;
         swing = 0;
       }
-      const tilt = isHandPose(pose) ? 2 + Math.max(-2, Math.min(2, Math.round(lean))) : 2;
-      const frame = tilt;
+      const tilt = isHandPose(pose) ? tiltCenter + Math.max(-tiltCenter, Math.min(tiltCenter, Math.round(lean * 2))) : tiltCenter;
       const poseChanged = pose !== goal?.pose || (pose === "resize" && axis !== goal.axis);
       if (poseChanged && goal && motion) {
-        const duration = press ? 78 : 142;
+        const duration = press ? 72 : 164;
         let from = goal;
         let start = now - 12;
         if (transition) {
@@ -327,11 +366,11 @@ export function HandCursor({ pixelSize, motion }: { pixelSize: number; motion: b
       }
       const wasTransitioning = Boolean(transition);
       if (!motion) transition = undefined;
-      const frameChanged = poseChanged || frame !== goal?.frame;
+      const frameChanged = poseChanged || tilt !== goal?.frame;
       if (frameChanged || !goal) {
         cursor.dataset.pose = pose;
         cursor.dataset.tilt = String(tilt);
-        goal = { pose, frame, axis };
+        goal = { pose, frame: tilt, axis };
       }
 
       let hotspot = hotspotFor(pose);
@@ -391,7 +430,12 @@ export function HandCursor({ pixelSize, motion }: { pixelSize: number; motion: b
       if (field instanceof HTMLInputElement && !["text", "search", "email", "password", "tel", "url", "number"].includes(field.type)) return;
       const time = performance.now();
       const previous = keystroke?.field === field && time - keystroke.time < typingLinger ? keystroke : undefined;
-      keystroke = { field, start: previous?.start ?? time, time, strike: (previous?.strike ?? 0) + 1 };
+      const strike = (previous?.strike ?? 0) + 1;
+      const side = strike % 2 ? "left" : "right";
+      keystroke = {
+        ...previous, field, start: previous?.start ?? time, time, strike,
+        [side]: { start: time, from: tapDepth(previous?.[side], time) },
+      };
       schedule();
     }
 

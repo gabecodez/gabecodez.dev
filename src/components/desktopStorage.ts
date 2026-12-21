@@ -6,6 +6,8 @@ export const desktopStorage = {
   shortcuts: "gabecodez.desktop.shortcuts",
   taskbar: "gabecodez.desktop.taskbar",
   wallpaper: "gabecodez.desktop.wallpaper",
+  windowLayout: "gabecodez.desktop.window-layout",
+  windowSession: "gabecodez.desktop.window-session",
 } as const;
 
 export function clearDesktopStorage() {

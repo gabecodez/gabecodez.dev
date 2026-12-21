@@ -23,6 +23,7 @@ import { useReorderDrag } from "./useReorderDrag";
 import { useDesktopGrid } from "./useDesktopGrid";
 import { useDesktopSelection } from "./useDesktopSelection";
 import { useAccessibility, type Accessibility } from "./useAccessibility";
+import { readWindowSession, saveWindowSession } from "./windowStorage";
 
 const apps = {
   portfolio: { name: "Portfolio", title: "gabecodez.dev", position: { x: -14, y: -12 } },
@@ -128,8 +129,9 @@ function DesktopSession({ children, settings, focusOnMount, onReset, switchView 
   onReset: () => void;
   switchView: () => void;
 }) {
-  const [order, setOrder] = useState<AppId[]>(["portfolio"]);
-  const [minimized, setMinimized] = useState<AppId[]>([]);
+  const [windowSession, setWindowSession] = useState(() => readWindowSession(appIds, "portfolio"));
+  const lastSavedSession = useRef(windowSession);
+  const { order, minimized } = windowSession;
   const [showDesktop, setShowDesktop] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [dialog, setDialog] = useState<"accessibility" | "reset" | null>(null);
@@ -159,6 +161,12 @@ function DesktopSession({ children, settings, focusOnMount, onReset, switchView 
   const windows = useRef(new Map<AppId, WindowArrangement>());
   const active = showDesktop ? undefined : order.findLast((id) => !minimized.includes(id));
   const canShowDesktop = order.some((id) => !minimized.includes(id));
+
+  useLayoutEffect(() => {
+    if (lastSavedSession.current === windowSession) return;
+    saveWindowSession(windowSession);
+    lastSavedSession.current = windowSession;
+  }, [windowSession]);
 
   useLayoutEffect(() => {
     const app = revealTarget.current;
@@ -206,7 +214,9 @@ function DesktopSession({ children, settings, focusOnMount, onReset, switchView 
   }
 
   function activate(id: AppId) {
-    setOrder((current) => current.at(-1) === id ? current : [...current.filter((app) => app !== id), id]);
+    setWindowSession((current) => current.order.at(-1) === id ? current : {
+      ...current, order: [...current.order.filter((app) => app !== id), id],
+    });
   }
 
   function openApp(id: AppId, focusId?: string) {
@@ -215,17 +225,21 @@ function DesktopSession({ children, settings, focusOnMount, onReset, switchView 
     focusTarget.current = focusId ?? (id === "calculator" ? "calculator-keypad" : id === "terminal" ? "terminal-command" : `${id}-window`);
     setMenuOpen(false);
     setShowDesktop(false);
-    setMinimized((current) => current.filter((app) => app !== id));
-    activate(id);
+    setWindowSession((current) => ({
+      order: [...current.order.filter((app) => app !== id), id],
+      minimized: current.minimized.filter((app) => app !== id),
+    }));
   }
 
   function hideApp(id: AppId, close: boolean) {
     if (close) {
-      setOrder((current) => current.filter((app) => app !== id));
       focusTarget.current = id === "calendar" ? "desktop-clock" : "desktop-start";
     }
-    setMinimized((current) => close ? current.filter((app) => app !== id) : [...current, id]);
     if (!close) focusTarget.current = `${id}-task`;
+    setWindowSession((current) => ({
+      order: close ? current.order.filter((app) => app !== id) : current.order,
+      minimized: close ? current.minimized.filter((app) => app !== id) : [...new Set([...current.minimized, id])],
+    }));
   }
 
   function toggleMenu() {

@@ -8,59 +8,36 @@ from PIL import Image
 
 
 WIDTH, HEIGHT = 25, 28
-SHEET_COLUMNS = 15
-KEYFRAMES = (0.25, 0.5, 0.75)
+SHEET_COLUMNS = 21
+# Keep these steps in sync with the cursor playback in HandCursor.tsx.
+KEYFRAMES = tuple(step / 8 for step in range(1, 8))
 X, Y = np.meshgrid(np.arange(WIDTH) + 0.5, np.arange(HEIGHT) + 0.5)
 
-# Each finger is a knuckle, middle joint, and tip, in screen X/Y and depth.
-# The fingertips curl away in Z, so the camera still sees the glove's back.
-POINTING_FINGERS = (
-    ((12.18, 11.38, 0.06), (12.20, 10.65, -1.98), (12.60, 12.51, -3.53)),
-    ((15.29, 12.56, 0.06), (15.31, 11.83, -1.98), (15.71, 13.69, -3.53)),
-    ((18.03, 14.25, 0.06), (18.05, 13.52, -1.98), (18.45, 15.38, -3.53)),
-    ((7.50, 18.20, -0.82), (5.84, 15.88, -1.92), (7.12, 14.91, -2.22)),
-)
-OPEN_FINGERS = (
-    ((12.70, 13.20, 0.28), (12.10, 8.15, 0.59), (11.65, 5.38, 0.82)),
-    ((15.91, 13.66, 0.19), (16.09, 9.25, 0.36), (16.33, 6.56, 0.51)),
-    ((18.43, 15.50, -0.20), (19.65, 11.70, 0.02), (20.55, 9.10, 0.16)),
-    ((7.70, 18.10, -0.53), (5.73, 15.58, -0.17), (4.37, 13.70, 0.04)),
-)
-GRASPING_FINGERS = (
-    ((12.51, 13.16, 0.18), (12.37, 9.92, 0.91), (12.15, 8.66, 1.03)),
-    ((15.82, 14.17, 0.09), (15.85, 11.60, 0.44), (15.91, 10.02, 0.53)),
-    ((18.32, 15.60, -0.39), (18.68, 13.72, -0.05), (19.06, 12.39, 0.12)),
-    ((7.70, 18.10, -0.53), (6.18, 15.86, -0.78), (5.16, 14.68, -0.99)),
-)
+# Dorsal view. The index and thumb sit on the left. Positive flex rolls
+# the finger tips away from the viewer, into the palm.
+KNUCKLES = np.array([(-3.02, -3.58, .42), (-.93, -4.23, .51), (1.45, -3.88, .44), (3.23, -3.09, .17)])
+BONES = ((3.5, 2.60, 1.93), (3.57, 2.63, 1.98), (3.23, 2.42, 1.80), (2.62, 1.95, 1.5))
+RADII = (1.39, 1.36, 1.28, 1.12)
+FOLDED = ((72, 85, 30), (76, 87, 28), (78, 88, 27))
+THUMB_CLOSED = np.array([(-2.85, 1.22, -.30), (-4.20, -.28, -.58), (-4.63, -1.61, -1.17), (-3.81, -2.77, -1.42)])
+THUMB_OPEN = np.array([(-2.85, 1.22, -.30), (-4.55, -.18, -.22), (-6.14, -1.34, -.03), (-6.95, -2.66, -.09)])
 
-# Sprite-column order matches handFrames in HandCursor.tsx.
-POSES = np.array([
-    (((10.76, 15., .11), (7.59, 9.16, .83), (4.65, 5., .58)), *POINTING_FINGERS),
-    (((11.11, 15., .11), (7.73, 9.13, .83), (4.65, 4.8, .58)), *POINTING_FINGERS),
-    (((10.52, 15., .11), (7.47, 9.14, .91), (4.65, 4.75, .64)), *POINTING_FINGERS),
-    (((10.91, 15., .11), (7.65, 9.28, .83), (4.65, 5.6, .58)), *POINTING_FINGERS),
-    (((10.9, 13.99, -2.54), (9.48, 11.38, .19), (9.77, 12.28, -.72)), *POINTING_FINGERS),
-    (((9.7, 13.4, .14), (8.25, 9.92, .43), (7.15, 7.45, .55)), *OPEN_FINGERS),
-    (((10.76, 15., .11), (7.76, 9.05, 1.51), (5.4, 6.7, .12)), *POINTING_FINGERS),
-    (((10.76, 15., .11), (7.76, 9.05, 1.51), (6.2, 8.2, -.5)), *POINTING_FINGERS),
-    (((10.42, 14.82, .42), (7.28, 8.58, 1.31), (4.2, 4.05, .83)), *POINTING_FINGERS),
-    (((9.05, 13.35, .24), (8.35, 9.26, 1.34), (8.12, 9.54, -.16)), *GRASPING_FINGERS),
-])
-RADIUS = np.array([
-    (1.98, 1.76, 1.62, 1.45, 1.79),
-    (1.98, 1.76, 1.62, 1.45, 1.79),
-    (1.98, 1.76, 1.62, 1.45, 1.79),
-    (1.98, 1.76, 1.62, 1.45, 1.79),
-    (1.97, 1.76, 1.62, 1.45, 1.79),
-    (1.47, 1.49, 1.38, 1.29, 1.56),
-    (2.02, 1.76, 1.62, 1.45, 1.79),
-    (2.02, 1.76, 1.62, 1.45, 1.79),
-    (1.86, 1.76, 1.62, 1.45, 1.79),
-    (1.61, 1.68, 1.51, 1.39, 1.73),
-])
-SWAY = np.array([0, .35, -.24, .15, 0, 0, .19, .46, -.28, 0])
+# Finger flexion in degrees, thumb openness, and wrist angle. The order
+# matches handFrames in HandCursor.tsx.
+POSES = (
+    (((-5, 7, 3), *FOLDED), .14, -.37),
+    (((-9, 5, 3), *FOLDED), .14, -.34),
+    (((-12, 6, 3), *FOLDED), .18, -.39),
+    (((5, 15, 8), *FOLDED), .20, -.34),
+    (((70, 82, 29), (67, 83, 33), (73, 87, 31), (76, 89, 26)), .04, -.21),
+    (((8, 9, 8), (3, 9, 6), (8, 13, 7), (13, 17, 8)), .82, -.20),
+    (((13, 20, 9), *FOLDED), .16, -.36),
+    (((28, 30, 16), *FOLDED), .12, -.34),
+    (((-10, 4, 3), *FOLDED), .17, -.40),
+    (((36, 41, 17), (29, 38, 17), (36, 42, 19), (42, 45, 20)), .48, -.21),
+)
 HOTSPOTS = ((3, 3), (3, 3), (3, 3), (3, 3), (9, 10), (9, 10), (4, 5), (5, 7), (3, 2), (9, 10))
-TILTS = (-.20, -.10, 0, .10, .20)
+TILTS = tuple(step * .05 for step in range(-4, 5))
 
 
 def smooth_union(a, b, softness):
@@ -80,94 +57,120 @@ def capsule(p, start, end, radius):
     return np.linalg.norm(v - projection[..., None] * bone, axis=-1) - radius
 
 
-def cursor_surface(from_pose, to_pose, fraction, angle=0):
-    # Interpolate joint positions before ray marching. The fingers move in 3D
-    # and occlude each other naturally before we sample the logical pixel grid.
-    joints = POSES[from_pose] * (1 - fraction) + POSES[to_pose] * fraction
-    radii = RADIUS[from_pose] * (1 - fraction) + RADIUS[to_pose] * fraction
-    sway = SWAY[from_pose] * (1 - fraction) + SWAY[to_pose] * fraction
-    pivot = np.array([*HOTSPOTS[from_pose], 0])
+def rotation(angle):
     c, s = np.cos(angle), np.sin(angle)
-    rotation = np.array([[c, -s, 0], [s, c, 0], [0, 0, 1]])
+    return np.array([[c, -s, 0], [s, c, 0], [0, 0, 1]])
+
+
+def digit_segments(flex, openness):
+    spread = np.radians(np.array([-6., -2., 4., 9.]) * (.65 + .92 * openness))
+    segments = []
+    for i, knuckle in enumerate(KNUCKLES):
+        joint = knuckle
+        bends = np.cumsum(np.radians(flex[i]))
+        for length, bend, taper in zip(BONES[i], bends, (1., .88, .77)):
+            advance = length * np.array((np.sin(spread[i]) * np.cos(bend),
+                                         -np.cos(spread[i]) * np.cos(bend), -np.sin(bend)))
+            tip = joint + advance
+            segments.append((joint, tip, RADII[i] * taper))
+            joint = tip
+    thumb = THUMB_CLOSED * (1 - openness) + THUMB_OPEN * openness
+    for i, radius in enumerate((1.39, 1.21, 1.08)):
+        segments.append((thumb[i], thumb[i + 1], radius))
+    return segments
+
+
+def glove_surface(flex, openness):
+    segments = digit_segments(flex, openness)
 
     def sample(p):
-        p = (p - pivot) @ rotation + pivot
-        hand = ellipsoid(p, (13.19 + sway, 17.78, .08), (6., 5.89, 2.72), 3.15)
-        hand = smooth_union(hand, ellipsoid(p, (13.7 + sway, 13.32, .3), (5.43, 2.65, 2.24)), 1.4)
-        hand = smooth_union(hand, ellipsoid(p, (14.95 + sway, 22., -.48), (4.9, 4.17, 2.35)), 1.4)
-        for index, ((a, b, c), radius) in enumerate(zip(joints, radii)):
-            digit = smooth_union(capsule(p, a, b, radius), capsule(p, b, c, radius * .93), .58)
-            if index == 4:
-                thumb = digit
-            else:
-                hand = smooth_union(hand, digit, 1.25 if index == 0 else .76)
-        cuff = ellipsoid(p, (15.35 + sway, 24.1, -.18), (4.52, 1.66, 2.64))
-        parts = np.stack([hand, thumb, cuff], axis=-1)
-        return np.min(parts, axis=-1), np.argmin(parts, axis=-1)
+        palm = ellipsoid(p, (0, .29, .04), (4.14, 4.30, 2.16), 2.65)
+        ridge = ellipsoid(p, (.01, -2.89, .08), (3.91, 2.06, 1.85))
+        wrist = ellipsoid(p, (.19, 4.44, -.23), (2.87, 2.84, 1.60))
+        cuff = ellipsoid(p, (.29, 6.52, -.31), (2.91, 1.25, 1.72), 3.2)
+        hand = smooth_union(smooth_union(palm, ridge, .94), wrist, .98)
+        for start, end, radius in segments:
+            hand = smooth_union(hand, capsule(p, start, end, radius), .58)
+        return smooth_union(hand, cuff, .40), np.where(cuff < hand, 2, 0)
 
     return sample
 
 
-def typing_glove(p, strike):
-    palm = ellipsoid(p, (5.6, 17.6, .05), (3.65, 3.45, 1.84))
-    wrist = ellipsoid(p, (4.8, 20.7, -.38), (2.51, 2.63, 1.46))
-    hand = smooth_union(palm, wrist, .74)
-    for i, (bx, by, tx, ty, radius) in enumerate((
-        (3.10, 16.2, 1.82, 13.35, .82),
-        (4.41, 15.25, 3.86, 11.8, .91),
-        (5.83, 15.1, 5.87, 11.35, .95),
-        (7.23, 15.8, 8.25, 11.9, .96),
-    )):
-        bend = strike * (0, 0, .27, 1)[i]
-        base = np.array((bx, by, .38))
-        joint = np.array(((bx + tx) / 2, (by + ty) / 2 - .28, 1.36))
-        end = np.array((tx + bend * .4, ty + bend * 1.52, .35 - bend * 1.48))
-        digit = smooth_union(capsule(p, base, joint, radius), capsule(p, joint, end, radius * .89), .36)
-        hand = smooth_union(hand, digit, .43)
-    base = np.array((7.3, 18.4, .41))
-    joint = np.array((8.29, 16.88, .33))
-    end = np.array((9.42, 16.27, -.44))
-    thumb = smooth_union(capsule(p, base, joint, 1.01), capsule(p, joint, end, .88), .35)
-    cuff = ellipsoid(p, (4.38, 22.62, -.03), (2.6, 1.25, 1.48))
-    parts = np.stack([hand, thumb, cuff], axis=-1)
-    return np.min(parts, axis=-1), np.argmin(parts, axis=-1)
+def cursor_surface(from_pose, to_pose, fraction, angle=0):
+    first, thumb_start, wrist_start = POSES[from_pose]
+    last, thumb_end, wrist_end = POSES[to_pose]
+    arc = np.sin(np.pi * fraction)
+    # The middle finger leads the opening. The little finger follows.
+    timing = np.clip(fraction + arc * np.array((.04, .09, .01, -.08)), 0, 1)[:, None]
+    flex = np.asarray(first) * (1 - timing) + np.asarray(last) * timing
+    openness = thumb_start * (1 - fraction) + thumb_end * fraction
+    surface = glove_surface(flex, openness)
+    turn = rotation(wrist_start * (1 - fraction) + wrist_end * fraction)
+    tilt = rotation(angle)
+    a, b = np.array(HOTSPOTS[from_pose]), np.array(HOTSPOTS[to_pose])
+    pivot = np.append(a * (1 - fraction) + b * fraction, 0)
+    center = (12.92, 15.45, 0)
+
+    def sample(p):
+        point = (p - pivot) @ tilt + pivot
+        return surface((point - center) @ turn)
+
+    return sample
+
+
+def typing_glove(strike):
+    flex = np.array(((13., 19., 10.), (18., 25., 11.), (23., 29., 13.), (33., 31., 18.)))
+    # The index hinges down toward the key with a smaller sympathetic motion
+    # in the middle finger. The wrist stays planted through the strike.
+    flex[0] += strike * np.array((29, 24, 15))
+    flex[1] += strike * np.array((3, 5, 3))
+    turn = rotation(-.12)
+    surface = glove_surface(flex, .24)
+    scale = .68
+
+    def sample(p):
+        distance, part = surface((p @ turn) / scale)
+        return distance * scale, part
+
+    return sample
 
 
 def typing_surface(left, right):
+    left_glove = typing_glove(left)
+    right_glove = typing_glove(right)
+
     def sample(p):
-        a, left_part = typing_glove(p - (.5, 0, 0), left)
-        b, right_part = typing_glove(p * (-1, 1, 1) + (24.1, .65, 0), right)
+        a, left_part = left_glove((p - (5.52, 19.0, 0)) * (-1, 1, 1))
+        b, right_part = right_glove(p - (19.28, 19.0, 0))
         return np.minimum(a, b), np.where(a <= b, left_part, right_part)
 
     return sample
 
 
-def smoothstep(low, high, value):
-    t = np.clip((value - low) / (high - low), 0, 1)
-    return t * t * (3 - 2 * t)
-
-
-def silver(normal, position, part):
+def silver(normal, part):
     nx, ny, nz = np.moveaxis(normal, -1, 0)
     rx, ry = 2 * nx * nz, 2 * ny * nz
-    band = ry + .26 * rx + .018 * (position[..., 1] - 17)
+    across = .91 * rx + .41 * ry
+    along = -.41 * rx + .91 * ry
 
-    # A bright softbox, dark studio horizon, and lower bounce reflected in
-    # the silver. Narrow bright strips give the highlights hard metal edges.
-    upper = .52 * (1 - smoothstep(-.10, .23, band))
-    bounce = .46 * smoothstep(.36, .80, band)
-    strip = .38 * np.exp(-((band + .30) / .12) ** 2)
-    flash = .32 * np.exp(-((rx + .48) / .38) ** 2 - ((ry + .26) / .22) ** 2)
-    rim = .22 * smoothstep(.62, .96, rx) * smoothstep(0, .48, nz)
-    brightness = .19 + upper + bounce + strip + flash + rim
-    brightness += np.where(part == 2, -.07 + .15 * np.exp(-((band - .30) / .15) ** 2), 0)
-    low = np.array((30, 37, 50))
-    high = np.array((250, 253, 255))
+    # One large diagonal softbox and a reflected fill keep the highlight
+    # continuous across the palm, knuckles, and wrist.
+    softbox = np.exp(-((across + .21) / .94) ** 2 - ((along + .19) / .62) ** 2)
+    shine = np.exp(-((across + .33) / .50) ** 2 - ((along + .12) / .27) ** 2)
+    core = np.exp(-((across + .37) / .27) ** 2 - ((along + .12) / .18) ** 2)
+    bounce = np.exp(-((rx - .46) / .71) ** 2 - ((ry - .54) / .71) ** 2)
+    edge = np.exp(-((rx - .77) / .26) ** 2 - ((ry + .15) / .54) ** 2)
+    brightness = .17 + .44 * softbox + .39 * shine + .46 * core + .22 * bounce + .18 * edge
+    brightness *= np.where(part == 2, .94, 1)
+    low = np.array((81, 99, 134))
+    high = np.array((253, 254, 255))
     return low + (high - low) * np.clip(brightness, 0, 1)[..., None]
 
 
 def render(sample):
-    p = np.stack([X, Y, np.full_like(X, 8.)], axis=-1)
+    center = np.stack([X, Y, np.full_like(X, 8.)], axis=-1)
+    offsets = np.array([(0, 0, 0), (-.24, -.24, 0), (.24, -.24, 0), (-.24, .24, 0), (.24, .24, 0)])
+    p = center + offsets[:, None, None, :]
     for _ in range(90):
         distance, _ = sample(p)
         marching = (distance >= .04) & (p[..., 2] > -6)
@@ -178,11 +181,16 @@ def render(sample):
     hit = (p[..., 2] > -6) & (distance < .04)
     gradient = np.stack([sample(p + offset)[0] - sample(p - offset)[0] for offset in np.eye(3) * .16], -1)
     normal = gradient / np.maximum(1e-8, np.linalg.norm(gradient, axis=-1, keepdims=True))
+    # Average lighting samples inside the hand. The center ray alone decides
+    # the silhouette, so the pixel outline and transparency stay crisp.
+    colors = silver(normal, part)
+    color = np.sum(np.where(hit[..., None], colors, 0), axis=0) / np.maximum(np.sum(hit, axis=0)[..., None], 1)
+    hit = hit[0]
     rgba = np.zeros((HEIGHT, WIDTH, 4), dtype=np.uint8)
     mask = np.pad(hit, 1)
     outline = (mask[1:-1,:-2] | mask[1:-1,2:] | mask[:-2,1:-1] | mask[2:,1:-1]) & ~hit
     rgba[outline] = [29, 27, 44, 255]
-    rgba[hit, :3] = np.rint(silver(normal, p, part)[hit]).astype(np.uint8)
+    rgba[hit, :3] = np.rint(color[hit]).astype(np.uint8)
     rgba[hit, 3] = 255
     return Image.fromarray(rgba)
 
@@ -204,8 +212,9 @@ def main():
     save_sheet(assets / "hand-transitions.png",
                [cursor_surface(start, end, fraction)
                 for start, end in combinations(poses, 2) for fraction in KEYFRAMES], SHEET_COLUMNS)
-    strikes = [(0, 0), (1, 0), (.48, 0), (0, 1), (0, .48)]
-    save_sheet(assets / "typing-hands.png", [typing_surface(left, right) for left, right in strikes], len(strikes))
+    depths = [step / 6 for step in range(7)]
+    save_sheet(assets / "typing-hands.png",
+               [typing_surface(left, right) for right in depths for left in depths], len(depths))
 
 
 if __name__ == "__main__":

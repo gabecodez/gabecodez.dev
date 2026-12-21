@@ -9,9 +9,9 @@ import {
   type ReactNode,
   type Ref,
 } from "react";
+import { readWindowLayout, saveWindowLayout, type WindowGeometry } from "./windowStorage";
 
 type Position = { x: number; y: number };
-type Geometry = Position & { width?: number; height?: number };
 const resizeEdges = ["n", "e", "s", "w", "nw", "ne", "sw", "se"] as const;
 type ResizeEdge = (typeof resizeEdges)[number];
 
@@ -66,12 +66,14 @@ export function DesktopWindow({
   onClose,
   children,
 }: DesktopWindowProps) {
-  const [geometry, setGeometry] = useState<Geometry>(initialPosition);
-  const [maximized, setMaximized] = useState(false);
+  const [initialLayout] = useState(() => readWindowLayout(id));
+  const [geometry, setGeometry] = useState<WindowGeometry>(initialLayout.geometry ?? initialPosition);
+  const [maximized, setMaximized] = useState(initialLayout.maximized);
   const [moving, setMoving] = useState(false);
   const ref = useRef<HTMLElement>(null);
   const titleRef = useRef<HTMLSpanElement>(null);
-  const positioned = useRef(false);
+  const positioned = useRef(Boolean(initialLayout.geometry));
+  const currentGeometry = useRef(geometry);
   const gesture = useRef<Gesture | null>(null);
   const suppressDoubleClick = useRef(false);
 
@@ -84,11 +86,10 @@ export function DesktopWindow({
       if (positioned.current || !element.offsetWidth) return;
       const maxX = Math.max(0, (area.clientWidth - element.offsetWidth) / 2);
       const maxY = Math.max(0, (area.clientHeight - element.offsetHeight) / 2);
-      setGeometry((current) => {
-        const x = clamp(current.x, -maxX, maxX);
-        const y = clamp(current.y, -maxY, maxY);
-        return x === current.x && y === current.y ? current : { ...current, x, y };
-      });
+      const current = currentGeometry.current;
+      const x = clamp(current.x, -maxX, maxX);
+      const y = clamp(current.y, -maxY, maxY);
+      if (x !== current.x || y !== current.y) applyGeometry({ ...current, x, y });
     };
 
     fit();
@@ -97,6 +98,21 @@ export function DesktopWindow({
     observer.observe(element);
     return () => observer.disconnect();
   }, [hidden, maximized]);
+
+  function applyGeometry(next: WindowGeometry) {
+    currentGeometry.current = next;
+    setGeometry(next);
+  }
+
+  function saveLayout() {
+    saveWindowLayout(id, { geometry: currentGeometry.current, maximized });
+  }
+
+  function toggleMaximized() {
+    const next = !maximized;
+    setMaximized(next);
+    saveWindowLayout(id, { geometry: positioned.current ? currentGeometry.current : undefined, maximized: next });
+  }
 
   function updateGeometry(bounds: DOMRect, dx: number, dy: number, edge: ResizeEdge | null) {
     const area = ref.current?.parentElement?.getBoundingClientRect();
@@ -120,12 +136,12 @@ export function DesktopWindow({
     const width = right - left;
     const height = bottom - top;
 
-    setGeometry((current) => ({
+    applyGeometry({
       x: left - area.left - (area.width - width) / 2,
       y: top - area.top - (area.height - height) / 2,
-      width: edge?.match(/[ew]/) ? width : current.width,
-      height: edge?.match(/[ns]/) ? height : current.height,
-    }));
+      width: edge?.match(/[ew]/) ? width : currentGeometry.current.width,
+      height: edge?.match(/[ns]/) ? height : currentGeometry.current.height,
+    });
     return { left: left - area.left, top: top - area.top, width, height };
   }
 
@@ -136,6 +152,7 @@ export function DesktopWindow({
     }
     const bounds = updateGeometry(element.getBoundingClientRect(), dx, dy, resize ? "se" : null);
     if (!bounds) return "Window position is unavailable.";
+    saveLayout();
     return resize
       ? `${title}: ${Math.round(bounds.width)} pixels wide and ${Math.round(bounds.height)} pixels tall.`
       : `${title}: ${Math.round(bounds.left)} pixels from the left and ${Math.round(bounds.top)} from the top.`;
@@ -152,7 +169,8 @@ export function DesktopWindow({
     if (width >= Math.min(32, bounds.width) && height >= Math.min(12, bounds.height)) return false;
 
     positioned.current = true;
-    setGeometry((current) => ({ ...current, x: 0, y: 0 }));
+    applyGeometry({ ...currentGeometry.current, x: 0, y: 0 });
+    saveLayout();
     return true;
   }
 
@@ -188,7 +206,9 @@ export function DesktopWindow({
   }
 
   function endGesture(event: PointerEvent<HTMLElement>) {
-    if (gesture.current?.id !== event.pointerId) return;
+    const start = gesture.current;
+    if (start?.id !== event.pointerId) return;
+    if (start.moved) saveLayout();
     gesture.current = null;
     setMoving(false);
   }
@@ -251,7 +271,7 @@ export function DesktopWindow({
           onPointerDown={(event) => startGesture(event, null)}
           onDoubleClick={() => {
             if (!suppressDoubleClick.current && !matchMedia("(max-width: 720px)").matches) {
-              setMaximized((current) => !current);
+              toggleMaximized();
             }
           }}
           {...gestureHandlers}
@@ -274,7 +294,7 @@ export function DesktopWindow({
             aria-label={maximizeLabel}
             aria-describedby={`${id}-title`}
             title={maximizeLabel}
-            onClick={() => setMaximized((current) => !current)}
+            onClick={toggleMaximized}
           />
           <button
             type="button"
