@@ -90,10 +90,15 @@ function grabPose(press: Press, now: number, resting: HandPose): HandPose {
 function clickFrame(press: Press, now: number) {
   const last = clickHotspots.length - 1;
   const elapsed = Math.max(0, now - press.start);
-  if (elapsed < clickTravel) return Math.floor(elapsed / clickTravel * last);
-  if (press.released === null) return last;
-  const retreat = Math.max(0, now - Math.max(press.start + clickTravel + clickHold, press.released));
-  return retreat < clickReturn ? last - Math.floor(retreat / clickReturn * last) : null;
+  const cycle = clickTravel + clickHold + clickReturn;
+  if (press.released !== null) {
+    const cyclesToPlay = Math.max(1, Math.ceil((press.released - press.start) / cycle));
+    if (elapsed >= cyclesToPlay * cycle) return null;
+  }
+  const phase = elapsed % cycle;
+  if (phase < clickTravel) return Math.floor(phase / clickTravel * last);
+  const retreat = Math.max(0, phase - clickTravel - clickHold);
+  return last - Math.floor(retreat / clickReturn * last);
 }
 
 function hotspotFor(pose: CursorPose) {
