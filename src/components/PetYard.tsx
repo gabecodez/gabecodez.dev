@@ -46,6 +46,7 @@ export type PetYardHandle = {
   tossPet: (id: string) => void;
 };
 
+const pileSpacing = 26;
 const clamp = (value: number, low: number, high: number) => Math.max(low, Math.min(high, value));
 
 export function PetYard({ pets, pixelSize, motion, ref }: {
@@ -246,24 +247,34 @@ export function PetYard({ pets, pixelSize, motion, ref }: {
           button.dataset.reaction = happy ? walker.reaction : "";
         }
         const piles = new Map<number, YardItem[]>();
-        const spacing = 22;
+        const covered = new Set<number>();
         for (const item of items.current.values()) {
-          item.x = clamp(item.x, 8, Math.max(8, width - 8));
+          item.x = clamp(item.x, 12, Math.max(12, width - 12));
           if (item.state !== "floor") continue;
-          const column = Math.round(item.x / spacing);
+          const column = clamp(Math.round((item.x - 12) / pileSpacing), 0, Math.max(0, Math.floor((width - 24) / pileSpacing)));
+          item.x = 12 + column * pileSpacing;
           const pile = piles.get(column) ?? [];
           pile.push(item);
           piles.set(column, pile);
         }
         for (const pile of piles.values()) {
           const step = Math.min(10, Math.max(0, ground - 24) / Math.max(1, pile.length - 1));
-          pile.forEach((item, index) => { item.lift = index * step; });
+          pile.forEach((item, index) => {
+            item.lift = index * step;
+            if (index < pile.length - 1) covered.add(item.id);
+          });
         }
         for (const item of items.current.values()) {
           const element = itemButtons.current.get(item.id);
           if (!element) continue;
+          const isCovered = covered.has(item.id);
+          if (element.inert !== isCovered) {
+            element.inert = isCovered;
+            if (isCovered) element.setAttribute("aria-hidden", "true");
+            else element.removeAttribute("aria-hidden");
+          }
           const lift = Math.min(item.lift, ground - 14);
-          element.style.transform = `translate(${snap(item.x - 10)}px, ${snap(ground - 20 - lift)}px)`;
+          element.style.transform = `translate(${snap(item.x)}px, ${snap(ground - lift)}px)`;
           element.dataset.state = item.state;
         }
       }
@@ -362,14 +373,21 @@ export function PetYard({ pets, pixelSize, motion, ref }: {
     item.lift = Math.max(0, drag.lift + y);
   }
 
+  function restItem(item: YardItem) {
+    item.state = "floor";
+    item.lift = 0;
+    // A moved item lands on top of the pile, including after a keyboard move.
+    items.current.delete(item.id);
+    items.current.set(item.id, item);
+  }
+
   function dropItem(event: PointerEvent<HTMLButtonElement>, item: YardItem) {
     const drag = itemDrag.current;
     if (!drag || drag.pointer !== event.pointerId) return;
     itemDrag.current = null;
     if (!drag.moved || drag.id !== item.id) return;
     suppressItemClick.current = item.id;
-    item.state = "floor";
-    item.lift = 0;
+    restItem(item);
     setMessage(`${item.kind === "ball" ? "Ball" : "Treat"} moved.`);
   }
 
@@ -391,8 +409,8 @@ export function PetYard({ pets, pixelSize, motion, ref }: {
           onKeyDown={(event) => {
             if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
             event.preventDefault();
-            item.state = "floor";
-            item.x += event.key === "ArrowLeft" ? -22 : 22;
+            item.x += event.key === "ArrowLeft" ? -pileSpacing : pileSpacing;
+            restItem(item);
           }}
           onClick={(event) => {
             if (event.detail && suppressItemClick.current === item.id) {
