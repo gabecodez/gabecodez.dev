@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef } from "react";
+import { desktopDragThreshold } from "./useDesktopSelection";
 
 export const wallpapers = ["Mulberry", "Lagoon", "Ember"] as const;
 type WallpaperName = (typeof wallpapers)[number];
@@ -9,9 +10,13 @@ const palettes = {
   Ember: [0x381e37, 0x733450, 0xad4d60, 0xe67a68, 0xffb479, 0xffe6ae],
 };
 
-type Ripple = { x: number; y: number; start: number; large: boolean };
+type Ripple = { x: number; y: number; start: number };
+type WakePoint = { x: number; y: number; time: number };
+type WakeSegment = { from: WakePoint; to: WakePoint };
 
 const frameInterval = 1000 / 24;
+const rippleDuration = 1550;
+const wakeDuration = 540;
 const glassFrames = new WeakMap<HTMLCanvasElement, ImageData>();
 
 function grain(x: number, y: number) {
@@ -98,7 +103,6 @@ export function Wallpaper({ name, pixelSize, animate, transparency }: {
     if (!canvas || !workspace || !ctx) return;
     const surface = canvas;
     const area = workspace;
-    const desktop = workspace.parentElement;
     const context = ctx;
 
     const colors = palettes[name];
@@ -108,10 +112,13 @@ export function Wallpaper({ name, pixelSize, animate, transparency }: {
     let pixels: Uint32Array;
     let colorCodes: Uint32Array;
     let frame: ImageData;
+    let wakeShade: Float32Array;
+    let wake: WakeSegment[] = [];
+    let wakePoint: WakePoint | undefined;
     let ripples: Ripple[] = [];
     let animation = 0;
     let lastDraw = 0;
-    let lastHover: Ripple | undefined;
+    let press: { id: number; x: number; y: number } | undefined;
 
     function paint(index: number, level: number) {
       const shade = Math.max(0, Math.min(colors.length - 1, Math.round(level)));
@@ -127,13 +134,15 @@ export function Wallpaper({ name, pixelSize, animate, transparency }: {
       surface.style.width = `${width * pixelSize}px`;
       surface.style.height = `${height * pixelSize}px`;
       levels = new Float32Array(width * height);
+      wakeShade = new Float32Array(width * height);
       frame = context.createImageData(width, height);
       pixels = new Uint32Array(frame.data.buffer);
       colorCodes = new Uint32Array(new Uint8Array(colors.flatMap((color) => [
         color >> 16, (color >> 8) & 255, color & 255, 255,
       ])).buffer);
       ripples = [];
-      lastHover = undefined;
+      wake = [];
+      wakePoint = undefined;
 
       for (let y = 0; y < height; y++) {
         const v = y / height;
@@ -150,48 +159,66 @@ export function Wallpaper({ name, pixelSize, animate, transparency }: {
       render(performance.now());
     }
 
-    function idleWave(y: number, now: number) {
-      if (!animate) return 0;
-      const phase = now / 950;
-      return Math.sin(y * 0.09 - phase) * 0.1 + Math.sin(y * 0.037 + phase * 0.66) * 0.04;
+    function drawWake({ from, to }: WakeSegment, now: number) {
+      const dx = to.x - from.x;
+      const dy = to.y - from.y;
+      const lengthSquared = dx * dx + dy * dy;
+      const feather = 17 / pixelSize;
+      const reach = (38 + 17) / pixelSize;
+      const left = Math.max(0, Math.floor(Math.min(from.x, to.x) - reach));
+      const top = Math.max(0, Math.floor(Math.min(from.y, to.y) - reach));
+      const right = Math.min(width, Math.ceil(Math.max(from.x, to.x) + reach));
+      const bottom = Math.min(height, Math.ceil(Math.max(from.y, to.y) + reach));
+
+      for (let y = top; y < bottom; y++) {
+        for (let x = left; x < right; x++) {
+          // Age the wave along the stroke so its oldest part has spread furthest.
+          const fraction = Math.max(0, Math.min(1, ((x - from.x) * dx + (y - from.y) * dy) / lengthSquared));
+          const age = Math.max(0, (now - from.time - fraction * (to.time - from.time)) / wakeDuration);
+          if (age >= 1) continue;
+          const distance = Math.hypot(x - from.x - dx * fraction, y - from.y - dy * fraction);
+          const band = (distance - (5 + 33 * age) / pixelSize) / feather;
+          if (Math.abs(band) >= 1) continue;
+          const shade = Math.sin(band * Math.PI) * 0.66 * (1 - age);
+          const index = y * width + x;
+          // Keep overlapping segments from brightening the joins in the wake.
+          if (Math.abs(shade) > Math.abs(wakeShade[index]!)) wakeShade[index] = shade;
+        }
+      }
     }
 
     function drawRipple(ripple: Ripple, now: number) {
-      const duration = ripple.large ? 1550 : 680;
-      const progress = Math.max(0, (now - ripple.start) / duration);
-      const maxRadius = ripple.large ? Math.hypot(width, height) * 0.84 : 64 / pixelSize;
-      const radius = 4 + maxRadius * (ripple.large ? progress ** 0.82 : progress);
-      const feather = (ripple.large ? 94 : 14) / pixelSize;
-      const strength = ripple.large ? 2.65 * (1 - progress) ** 0.65 : 0.32 * (1 - progress);
-      const echoOffset = ripple.large ? Math.min(radius, 82 / pixelSize) : 0;
+      const progress = Math.max(0, (now - ripple.start) / rippleDuration);
+      const radius = 4 + Math.hypot(width, height) * 0.84 * progress ** 0.82;
+      const feather = 94 / pixelSize;
+      const strength = 2.65 * (1 - progress) ** 0.65;
+      const echoOffset = Math.min(radius, 82 / pixelSize);
       const reach = radius + feather;
       for (let y = Math.max(0, Math.floor(ripple.y - reach)); y < Math.min(height, ripple.y + reach); y++) {
-        const drift = idleWave(y, now);
         for (let x = Math.max(0, Math.floor(ripple.x - reach)); x < Math.min(width, ripple.x + reach); x++) {
           const distance = Math.hypot(x - ripple.x, y - ripple.y);
           const ring = (distance - radius) / feather;
           const echo = (distance - radius + echoOffset) / (feather * 0.52);
           const wave = Math.abs(ring) < 1 ? Math.sin(ring * Math.PI) : 0;
-          const trailing = ripple.large && Math.abs(echo) < 1 && progress > 0.07
+          const trailing = Math.abs(echo) < 1 && progress > 0.07
             ? Math.sin(echo * Math.PI) * Math.min(0.62, (progress - 0.07) * 5)
             : 0;
           if (wave === 0 && trailing === 0) continue;
           const index = y * width + x;
-          paint(index, levels[index]! + drift + (wave + trailing) * strength);
+          paint(index, levels[index]! + wakeShade[index]! + (wave + trailing) * strength);
         }
       }
     }
 
     function render(now: number) {
       lastDraw = now;
-      for (let y = 0; y < height; y++) {
-        const drift = idleWave(y, now);
-        const start = y * width;
-        for (let index = start; index < start + width; index++) {
-          paint(index, levels[index]! + drift);
-        }
+      wake = wake.filter(({ to }) => now - to.time < wakeDuration);
+      wakeShade.fill(0);
+      for (const segment of wake) drawWake(segment, now);
+      for (let index = 0; index < levels.length; index++) {
+        paint(index, levels[index]! + wakeShade[index]!);
       }
-      ripples = ripples.filter((ripple) => now - ripple.start < (ripple.large ? 1550 : 680));
+      ripples = ripples.filter((ripple) => now - ripple.start < rippleDuration);
       for (const ripple of ripples) drawRipple(ripple, now);
 
       context.putImageData(frame, 0, 0);
@@ -205,53 +232,110 @@ export function Wallpaper({ name, pixelSize, animate, transparency }: {
 
     function tick(now: number) {
       animation = 0;
-      if (now - lastDraw >= frameInterval - 2 || !animate) render(now);
-      if (animate) schedule();
+      if ((!ripples.length && !wake.length) || now - lastDraw >= frameInterval - 2) render(now);
+      if (ripples.length || wake.length) schedule();
     }
 
     function schedule() {
       if (!animation) animation = requestAnimationFrame(tick);
     }
 
-    function rippleAt(event: PointerEvent, large: boolean) {
-      if (!animate) return;
-      const bounds = area.getBoundingClientRect();
-      const x = (event.clientX - bounds.left) / pixelSize;
-      const y = (event.clientY - bounds.top) / pixelSize;
-      const start = performance.now();
-      if (!large && lastHover && (start - lastHover.start < 135 ||
-          Math.hypot(x - lastHover.x, y - lastHover.y) * pixelSize < 24)) return;
+    function pressPointer(event: PointerEvent) {
+      clearWakePoint();
+      if (!animate || !event.isPrimary || event.button !== 0 || event.target !== area) return;
+      press = { id: event.pointerId, x: event.clientX, y: event.clientY };
+    }
 
-      const ripple = { x, y, start, large };
-      if (!large) lastHover = ripple;
-      ripples = [...ripples.slice(-8), ripple];
-      schedule();
+    function cancelPointer(event: PointerEvent) {
+      if (press?.id === event.pointerId) press = undefined;
+      clearWakePoint();
+    }
+
+    function checkDrag(event: PointerEvent) {
+      if (press?.id !== event.pointerId) return;
+      if (Math.hypot(event.clientX - press.x, event.clientY - press.y) >= desktopDragThreshold) {
+        press = undefined;
+      }
+    }
+
+    function clearWakePoint() {
+      wakePoint = undefined;
     }
 
     function movePointer(event: PointerEvent) {
-      if (event.pointerType !== "touch" && !event.buttons) rippleAt(event, false);
+      checkDrag(event);
+      if (!animate || !event.isPrimary || event.buttons || event.pointerType === "touch" || event.target !== area) {
+        clearWakePoint();
+        return;
+      }
+
+      const bounds = area.getBoundingClientRect();
+      const next = {
+        x: (event.clientX - bounds.left) / pixelSize,
+        y: (event.clientY - bounds.top) / pixelSize,
+        time: performance.now(),
+      };
+      const from = wakePoint;
+      if (!from || next.time - from.time > 160) {
+        wakePoint = next;
+        return;
+      }
+
+      const distance = Math.hypot(next.x - from.x, next.y - from.y) * pixelSize;
+      if (distance < 3) return;
+      wakePoint = next;
+      // A fast pointer can cross a control between delivered move events.
+      const steps = Math.ceil(distance / 16);
+      for (let i = 1; i < steps; i++) {
+        const fraction = i / steps;
+        const x = bounds.left + (from.x + (next.x - from.x) * fraction) * pixelSize;
+        const y = bounds.top + (from.y + (next.y - from.y) * fraction) * pixelSize;
+        if (document.elementFromPoint(x, y) !== area) return;
+      }
+      if (wake.length === 64) wake.shift();
+      wake.push({ from, to: next });
+      schedule();
     }
 
-    function pressPointer(event: PointerEvent) {
-      if (event.isPrimary && event.button === 0) rippleAt(event, true);
+    function releasePointer(event: PointerEvent) {
+      checkDrag(event);
+      if (press?.id !== event.pointerId) return;
+      press = undefined;
+      const { clientX, clientY } = event;
+      // Marquee selection captures the pointer on the workspace.
+      if (event.button !== 0 || event.target !== area || document.elementFromPoint(clientX, clientY) !== area) return;
+      const bounds = area.getBoundingClientRect();
+      ripples = [...ripples.slice(-8), {
+        x: (clientX - bounds.left) / pixelSize,
+        y: (clientY - bounds.top) / pixelSize,
+        start: performance.now(),
+      }];
+      schedule();
     }
 
     drawBackdrop();
-    schedule();
     const resize = new ResizeObserver(drawBackdrop);
     resize.observe(area);
     const windows = new MutationObserver((changes) => {
-      if (transparency && !animate && changes.some(({ target }) => target instanceof HTMLElement &&
-        target.matches(".desktop__windows, .window"))) schedule();
+      if (transparency && changes.some(({ target }) => target instanceof HTMLElement &&
+        target.matches(".desktop__workspace, .desktop__windows, .window"))) schedule();
     });
-    windows.observe(area, { childList: true, attributes: true, subtree: true, attributeFilter: ["style", "hidden", "data-active", "data-maximized"] });
+    windows.observe(area, { childList: true, attributes: true, subtree: true, attributeFilter: ["style", "hidden", "data-active", "data-maximized", "data-has-pets", "data-mobile-pets"] });
+    area.addEventListener("pointerdown", pressPointer);
     area.addEventListener("pointermove", movePointer);
-    desktop?.addEventListener("pointerdown", pressPointer);
+    area.addEventListener("pointerout", clearWakePoint);
+    area.addEventListener("pointerup", releasePointer);
+    area.addEventListener("pointercancel", cancelPointer);
+    area.addEventListener("lostpointercapture", cancelPointer);
     return () => {
       resize.disconnect();
       windows.disconnect();
+      area.removeEventListener("pointerdown", pressPointer);
       area.removeEventListener("pointermove", movePointer);
-      desktop?.removeEventListener("pointerdown", pressPointer);
+      area.removeEventListener("pointerout", clearWakePoint);
+      area.removeEventListener("pointerup", releasePointer);
+      area.removeEventListener("pointercancel", cancelPointer);
+      area.removeEventListener("lostpointercapture", cancelPointer);
       cancelAnimationFrame(animation);
     };
   }, [name, pixelSize, animate, transparency]);

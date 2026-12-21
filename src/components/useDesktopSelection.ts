@@ -3,6 +3,8 @@ import { useRef, useState, type PointerEvent } from "react";
 type Point = { x: number; y: number };
 type Selection = { left: number; top: number; width: number; height: number };
 
+export const desktopDragThreshold = 4;
+
 function localPoint(event: PointerEvent<HTMLDivElement>, bounds: DOMRect): Point {
   return {
     x: Math.min(bounds.width, Math.max(0, event.clientX - bounds.left)),
@@ -39,7 +41,7 @@ export function useDesktopSelection() {
     const bounds = workspace.getBoundingClientRect();
     const point = localPoint(event, bounds);
     const { start } = current;
-    if (!area && Math.hypot(point.x - start.x, point.y - start.y) < 4) return;
+    if (!area && Math.hypot(point.x - start.x, point.y - start.y) < desktopDragThreshold) return;
 
     const left = Math.min(point.x, start.x);
     const top = Math.min(point.y, start.y);

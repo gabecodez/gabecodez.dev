@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
-import { Accessibility as AccessibilityIcon, Calculator as CalculatorIcon, CalendarDays, Monitor, NotebookPen, PawPrint, RotateCcw } from "lucide-react";
+import { Accessibility as AccessibilityIcon, Calculator as CalculatorIcon, CalendarDays, Gamepad2, Monitor, NotebookPen, PawPrint, RotateCcw, Terminal as TerminalIcon } from "lucide-react";
 import logo from "../logo.svg";
 import { AccessibilityDialog } from "./AccessibilityDialog";
 import { Calculator } from "./Calculator";
@@ -15,6 +15,8 @@ import { PetManager } from "./PetManager";
 import { PetYard, type PetYardHandle } from "./PetYard";
 import { PortfolioReader } from "./PortfolioReader";
 import { ResetDesktopDialog } from "./ResetDesktopDialog";
+import { SignalCatch } from "./SignalCatch";
+import { Terminal } from "./Terminal";
 import { Wallpaper, wallpapers } from "./Wallpaper";
 import { useDesktopLayout } from "./useDesktopLayout";
 import { useReorderDrag } from "./useReorderDrag";
@@ -28,6 +30,8 @@ const apps = {
   notes: { name: "Notes", title: "Notes", position: { x: 155, y: -54 } },
   calendar: { name: "Calendar", title: "Calendar", position: { x: 380, y: 135 } },
   pets: { name: "Desktop Pets", title: "Desktop Pets", position: { x: 215, y: 70 } },
+  terminal: { name: "Terminal", title: "Terminal", position: { x: 36, y: 28 } },
+  arcade: { name: "Signal Catch", title: "Signal Catch", position: { x: 132, y: 4 } },
 };
 type AppId = keyof typeof apps;
 const appIds = Object.keys(apps) as AppId[];
@@ -36,7 +40,10 @@ function AppIcon({ id }: { id: AppId }) {
   if (id === "portfolio") {
     return <img className="pixel" src={logo} alt="" draggable={false} />;
   }
-  const Icon = { calculator: CalculatorIcon, notes: NotebookPen, calendar: CalendarDays, pets: PawPrint }[id];
+  const Icon = {
+    calculator: CalculatorIcon, notes: NotebookPen, calendar: CalendarDays,
+    pets: PawPrint, terminal: TerminalIcon, arcade: Gamepad2,
+  }[id];
   return <Icon aria-hidden="true" />;
 }
 
@@ -200,7 +207,7 @@ function DesktopSession({ children, settings, focusOnMount, onReset, switchView 
 
   function openApp(id: AppId, focusId?: string) {
     selection.clear();
-    focusTarget.current = focusId ?? (id === "calculator" ? "calculator-keypad" : `${id}-window`);
+    focusTarget.current = focusId ?? (id === "calculator" ? "calculator-keypad" : id === "terminal" ? "terminal-command" : `${id}-window`);
     setMenuOpen(false);
     setShowDesktop(false);
     setMinimized((current) => current.filter((app) => app !== id));
@@ -286,6 +293,10 @@ function DesktopSession({ children, settings, focusOnMount, onReset, switchView 
     calculator: <Calculator />,
     notes: <Notes />,
     calendar: <Calendar />,
+    terminal: <Terminal apps={apps} onOpen={(id) => {
+      if (appIds.includes(id as AppId)) openApp(id as AppId);
+    }} />,
+    arcade: <SignalCatch foreground={active === "arcade" && !menuOpen && !dialog} motion={settings.motion} />,
     pets: <PetManager
       pets={desktopPets.pets}
       saved={desktopPets.saved}

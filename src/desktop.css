@@ -42,7 +42,7 @@
   pointer-events: none;
 }
 
-.desktop__hand {
+.desktop__hand, .desktop__typing-hands {
   position: fixed;
   z-index: 5;
   pointer-events: none;
@@ -143,6 +143,14 @@
   background: #e9bac8;
 }
 
+.shortcut__icon--terminal {
+  background: #b7dfc0;
+}
+
+.shortcut__icon--arcade {
+  background: #c9bbeb;
+}
+
 .shortcut__icon img, .shortcut__icon svg {
   width: 26px;
   height: 26px;
@@ -189,6 +197,16 @@
 .window--calendar {
   --app-width: 338px;
   --app-height: 386px;
+}
+
+.window--terminal {
+  --app-width: 528px;
+  --app-height: 350px;
+}
+
+.window--arcade {
+  --app-width: 340px;
+  --app-height: 420px;
 }
 
 .window[data-maximized="true"] {
@@ -689,16 +707,27 @@
   font-size: 11px;
 }
 
-.calendar__grid time {
+.calendar__grid button {
+  position: relative;
   display: grid;
   place-items: center;
+  width: 100%;
   min-height: 30px;
   font-size: 13px;
 }
 
+.calendar__grid button:focus-visible {
+  outline-offset: -2px;
+}
+
+.calendar__grid button[aria-pressed="true"] {
+  box-shadow: inset 0 0 0 2px currentColor;
+  font-weight: 700;
+}
+
 .calendar__grid [data-outside-month="true"] {
   color: var(--vox-muted);
-  background: #eeeae3;
+  background: var(--vox-silver-alt);
 }
 
 .calendar__grid [aria-current="date"] {
@@ -707,8 +736,201 @@
   font-weight: 700;
 }
 
-.calendar__today {
-  align-self: flex-end;
+.calendar__event-dot {
+  position: absolute;
+  bottom: 2px;
+  width: 4px;
+  height: 4px;
+  background: currentColor;
+}
+
+.calendar__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.calendar__agenda {
+  display: grid;
+  gap: 5px;
+  padding-top: 6px;
+  border-top: 1px solid var(--vox-lo);
+  color: var(--vox-ink);
+  font-size: 13px;
+}
+
+.calendar__agenda h3 {
+  font-weight: 700;
+}
+
+.calendar__agenda [role="status"]:empty {
+  margin-top: -5px;
+}
+
+.calendar__form, .calendar__form label {
+  display: grid;
+  gap: 4px;
+}
+
+.calendar__form {
+  gap: 8px;
+}
+
+.calendar__form input {
+  width: 100%;
+  min-width: 0;
+  min-height: 32px;
+  padding: 3px 5px;
+  border: 1px solid var(--vox-lo);
+  background: var(--vox-well);
+  color: var(--vox-ink);
+  font-size: 16px;
+}
+
+.calendar__events {
+  display: grid;
+  gap: 4px;
+}
+
+.calendar__events li {
+  display: grid;
+  grid-template-columns: minmax(5em, auto) minmax(0, 1fr);
+  gap: 6px;
+  padding: 4px;
+  border-left: 2px solid var(--vox-title);
+  background: var(--vox-well);
+  overflow-wrap: anywhere;
+}
+
+.terminal, .terminal__prompt {
+  background: #101b18;
+  color: #dafbe0;
+  font: 14px/1.45 var(--vox-font);
+}
+
+.terminal {
+  padding: 12px;
+  overflow-wrap: anywhere;
+}
+
+.terminal__intro, .terminal__entry > p, .terminal__prompt label {
+  color: #9df5b7;
+}
+
+.terminal__entry {
+  margin-top: 8px;
+}
+
+.terminal__entry pre {
+  white-space: pre-wrap;
+}
+
+.terminal__prompt {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px;
+  border-top: 1px solid #78a686;
+}
+
+.terminal__prompt input {
+  flex: 1;
+  min-width: 0;
+  min-height: 32px;
+  padding: 3px;
+  border: 1px solid #78a686;
+  color: inherit;
+  font-size: 16px;
+}
+
+.arcade {
+  display: grid;
+  align-content: start;
+  gap: 7px;
+  padding: 9px;
+  color: var(--vox-ink);
+  font: 13px/1.35 var(--vox-font);
+}
+
+.arcade__score, .arcade__actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.arcade__board {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  min-height: 174px;
+  border: 2px solid #1f1831;
+  background: #211936;
+  color: #fff3db;
+}
+
+.arcade__lane {
+  --lane-edge: #544d76;
+  position: relative;
+  display: grid;
+  align-items: end;
+  justify-items: center;
+  min-width: 0;
+  padding: 0 2px 5px;
+  border-inline: 1px solid var(--lane-edge);
+  background:
+    repeating-linear-gradient(0deg, transparent 0 15px, #332a4a 15px 16px),
+    #211936;
+  font: inherit;
+}
+
+.arcade__lane:focus-visible {
+  outline-offset: -3px;
+}
+
+.arcade__lane-name {
+  display: block;
+  white-space: nowrap;
+}
+
+.arcade__signal {
+  position: absolute;
+  width: 20px;
+  height: 20px;
+  background: #fbd58d;
+  border: 4px solid #b96dd8;
+  box-shadow: inset 0 0 0 2px #fff3db, 3px 3px 0 #100e22;
+}
+
+.arcade__receiver {
+  position: absolute;
+  bottom: 15%;
+  width: min(46px, 85%);
+  height: 16px;
+  border: 2px solid #aca2c5;
+}
+
+.arcade__lane[aria-pressed="true"] .arcade__receiver {
+  border-color: #bdfff1;
+  background: #408784;
+  box-shadow: inset 0 4px #64c4af;
+}
+
+.arcade__status {
+  min-height: 1.35em;
+}
+
+.arcade__actions label {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.arcade__actions input {
+  width: 16px;
+  height: 16px;
+  appearance: auto;
+  accent-color: var(--vox-title);
 }
 
 .notes {
@@ -762,9 +984,15 @@
   }
 
   .window--calculator, .window--calculator[data-maximized="true"],
-  .window--calendar, .window--calendar[data-maximized="true"] {
+  .window--calendar, .window--calendar[data-maximized="true"],
+  .window--arcade, .window--arcade[data-maximized="true"] {
     width: min(100% - 16px, 350px);
     height: min(100% - 16px, 410px);
+  }
+
+  .window--terminal, .window--terminal[data-maximized="true"] {
+    width: min(100% - 16px, 528px);
+    height: min(100% - 16px, 370px);
   }
 
   .window[data-maximized="false"] .window__title {
@@ -796,12 +1024,20 @@
   }
 
   .start-menu__app, .start-menu__wallpaper select,
-  .calendar .btn {
+  .calendar .btn, .terminal__prompt :is(input, .btn), .arcade__actions :is(label, .btn) {
     min-height: 44px;
   }
 
   .calendar__navigation .btn {
     min-width: 44px;
+  }
+
+  .calendar__grid button {
+    min-height: 36px;
+  }
+
+  .calendar__form input {
+    min-height: 44px;
   }
 
   .calculator__keys {

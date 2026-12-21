@@ -1,5 +1,6 @@
 export const desktopStorage = {
   accessibility: "gabecodez.desktop.accessibility",
+  calendar: "gabecodez.desktop.calendar",
   notes: "gabecodez.desktop.notes",
   pets: "gabecodez.desktop.pets",
   shortcuts: "gabecodez.desktop.shortcuts",

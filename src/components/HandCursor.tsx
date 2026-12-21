@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef } from "react";
 import sprite from "../assets/pointing-hand.png";
+import typingSprite from "../assets/typing-hands.png";
 
 const frameWidth = 25;
 const frameHeight = 28;
@@ -12,9 +13,36 @@ const handFrames = {
 } as const;
 type HandPose = keyof typeof handFrames;
 type SymbolPose = "blocked" | "text" | "resize" | "loading";
-type CursorPose = HandPose | SymbolPose;
+type CursorPose = HandPose | SymbolPose | "typing";
 type ResizeAxis = "horizontal" | "vertical" | "diagonal" | "reverse";
 type Press = { id: number; kind: "click" | "grab"; start: number; released: number | null };
+type Hotspot = { x: number; y: number };
+type Transition = { pixels: Uint32Array; hotspot: Hotspot; start: number };
+
+const dissolvePattern = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
+
+function copyFrame(source: Uint32Array, x: number, y: number, offsetX: number, offsetY: number) {
+  x += offsetX;
+  y += offsetY;
+  return x >= 0 && x < frameWidth && y >= 0 && y < frameHeight ? source[y * frameWidth + x]! : 0;
+}
+
+function dissolveFrame(output: Uint32Array, from: Transition, to: Uint32Array, hotspot: Hotspot, end: Hotspot, progress: number) {
+  for (let y = 0; y < frameHeight; y++) {
+    for (let x = 0; x < frameWidth; x++) {
+      const rank = dissolvePattern[((y - hotspot.y) & 3) * 4 + ((x - hotspot.x) & 3)]!;
+      // Align both silhouettes at the pointer and switch whole logical pixels.
+      output[y * frameWidth + x] = rank < progress * 16
+        ? copyFrame(to, x, y, end.x - hotspot.x, end.y - hotspot.y)
+        : copyFrame(from.pixels, x, y, from.hotspot.x - hotspot.x, from.hotspot.y - hotspot.y);
+    }
+  }
+}
+
+function typingFrame(strike: number, elapsed: number) {
+  if (elapsed >= 165) return 0;
+  return (strike % 2 ? 1 : 3) + (elapsed >= 75 ? 1 : 0);
+}
 
 function pressPose(press: Press, now: number, resting: HandPose): HandPose {
   if (press.released === null) {
@@ -53,6 +81,7 @@ function isHandPose(pose: CursorPose): pose is HandPose {
 const clickable = "a[href], button:not(:disabled), select:not(:disabled), [role='button']:not([aria-disabled='true'])";
 const disabled = ":disabled, [aria-disabled='true']";
 const textInput = "textarea, input:not([type='button'], [type='submit'], [type='reset'], [type='checkbox'], [type='radio']), [contenteditable]:not([contenteditable='false'])";
+const editable = "textarea:not([readonly]), input:not([readonly]), [contenteditable]:not([contenteditable='false'])";
 const reorderHandle = ".shortcut, .taskbar__app, .pet-yard__pet, .pet-yard__toy, .desktop-scrollbar";
 const movableTitle = ".window[data-maximized='false'] .window__title";
 const resizeHandle = ".window__resize";
@@ -88,6 +117,7 @@ function drawSymbol(context: CanvasRenderingContext2D, pose: SymbolPose, axis: R
 
 export function HandCursor({ pixelSize, motion }: { pixelSize: number; motion: boolean }) {
   const ref = useRef<HTMLCanvasElement>(null);
+  const typingRef = useRef<HTMLCanvasElement>(null);
   const motionEnabled = useRef(motion);
   const refresh = useRef<(() => void) | null>(null);
 
@@ -98,35 +128,89 @@ export function HandCursor({ pixelSize, motion }: { pixelSize: number; motion: b
 
   useLayoutEffect(() => {
     const canvas = ref.current;
+    const typing = typingRef.current;
     const desktop = canvas?.parentElement;
     const ctx = canvas?.getContext("2d");
-    if (!canvas || !desktop || !ctx) return;
+    const typingCtx = typing?.getContext("2d");
+    const buffer = document.createElement("canvas");
+    buffer.width = frameWidth;
+    buffer.height = frameHeight;
+    const bufferContext = buffer.getContext("2d", { willReadFrequently: true });
+    if (!canvas || !typing || !desktop || !ctx || !typingCtx || !bufferContext) return;
     const cursor = canvas;
+    const typingCanvas = typing;
     const root = desktop;
     const context = ctx;
+    const typingContext = typingCtx;
+    const frameContext = bufferContext;
+    const output = context.createImageData(frameWidth, frameHeight);
+    const outputPixels = new Uint32Array(output.data.buffer);
+    let goalPixels = outputPixels;
     const image = new Image();
+    const typingImage = new Image();
     image.src = sprite;
+    typingImage.src = typingSprite;
     const compact = matchMedia("(max-width: 720px)");
     let pointer: { x: number; y: number; buttons: number } | null = null;
     let heldHandle: { id: number; pose: "grab" | "resize"; axis?: ResizeAxis } | null = null;
     let press: Press | null = null;
     let animation = 0;
     let lastPose: CursorPose | undefined;
-    let lastTilt = -1;
+    let lastFrame = -1;
     let lastAxis: ResizeAxis | undefined;
+    let lastHotspot = tip;
+    let transition: Transition | undefined;
+    let keystroke: { field: HTMLElement; time: number; strike: number } | undefined;
+    let lastTypingFrame = -1;
     let lean = 0;
     let swing = 0;
     let impulse = 0;
     let lastMove = 0;
     let ready = image.complete && image.naturalWidth > 0;
 
+    function drawTyping(ctx: CanvasRenderingContext2D, frame: number) {
+      ctx.clearRect(0, 0, frameWidth, frameHeight);
+      ctx.drawImage(typingImage, frame * frameWidth, 0, frameWidth, frameHeight, 0, 0, frameWidth, frameHeight);
+    }
+
+    function drawTypingBesideField(field: HTMLElement, frame: number) {
+      const bounds = field.getBoundingClientRect();
+      if (!bounds.width || !bounds.height) {
+        typingCanvas.hidden = true;
+        return;
+      }
+      const width = frameWidth * pixelSize;
+      const height = frameHeight * pixelSize;
+      const fitRight = bounds.right + width <= window.innerWidth;
+      const fitBelow = bounds.bottom + height <= window.innerHeight;
+      const x = fitRight ? bounds.right : Math.max(0, Math.min(bounds.right - width, window.innerWidth - width));
+      const y = fitRight ? bounds.top : fitBelow ? bounds.bottom : Math.max(0, bounds.top - height);
+      typingCanvas.style.left = `${Math.floor(x / pixelSize) * pixelSize}px`;
+      typingCanvas.style.top = `${Math.floor(y / pixelSize) * pixelSize}px`;
+      if (frame !== lastTypingFrame) {
+        drawTyping(typingContext, frame);
+        lastTypingFrame = frame;
+      }
+      typingCanvas.hidden = false;
+    }
+
     function render(now: number) {
       animation = 0;
-      if (!pointer) return;
-
-      const target = document.elementFromPoint(pointer.x, pointer.y);
-      if (!target || !root.contains(target)) {
+      const motion = motionEnabled.current;
+      if (keystroke && (!motion || now - keystroke.time >= 390 || !keystroke.field.contains(document.activeElement))) {
+        keystroke = undefined;
+      }
+      const target = pointer ? document.elementFromPoint(pointer.x, pointer.y) : null;
+      const typingField = keystroke && typingImage.naturalWidth ? keystroke.field : undefined;
+      const atTypingField = Boolean(typingField?.contains(target)) && pointer?.buttons === 0;
+      const keysFrame = keystroke ? typingFrame(keystroke.strike, now - keystroke.time) : 0;
+      if (typingField && !atTypingField) drawTypingBesideField(typingField, keysFrame);
+      else typingCanvas.hidden = true;
+      if (!pointer || !target || !root.contains(target)) {
         cursor.hidden = true;
+        lastPose = undefined;
+        transition = undefined;
+        if (keystroke) schedule();
         return;
       }
 
@@ -138,7 +222,7 @@ export function HandCursor({ pixelSize, motion }: { pixelSize: number; motion: b
       const resizing = heldHandle?.pose === "resize" || (!dragging && Boolean(target.closest(resizeHandle)));
       const axis = heldHandle?.axis ??
         (target.closest<HTMLElement>(resizeHandle)?.dataset.resizeAxis as ResizeAxis | undefined) ?? "diagonal";
-      const typing = !dragging && Boolean(target.closest(textInput));
+      const overText = !dragging && Boolean(target.closest(textInput));
       const interactive = Boolean(target.closest(clickable));
       const canGrab = Boolean(target.closest(reorderHandle)) ||
         (!compact.matches && Boolean(target.closest(movableTitle)));
@@ -150,8 +234,8 @@ export function HandCursor({ pixelSize, motion }: { pixelSize: number; motion: b
         pose = "resize";
       } else if (dragging) {
         pose = "grab";
-      } else if (typing) {
-        pose = "text";
+      } else if (overText) {
+        pose = atTypingField ? "typing" : "text";
       } else if (canGrab) {
         pose = "grab-ready";
       } else if (holding) {
@@ -179,23 +263,48 @@ export function HandCursor({ pixelSize, motion }: { pixelSize: number; motion: b
         swing = 0;
       }
       const tilt = isHandPose(pose) ? 2 + Math.max(-2, Math.min(2, Math.round(lean))) : 2;
-      if (pose !== lastPose || tilt !== lastTilt || axis !== lastAxis) {
-        context.clearRect(0, 0, frameWidth, frameHeight);
+      const frame = pose === "typing" ? keysFrame : tilt;
+      const poseChanged = pose !== lastPose || (pose === "resize" && axis !== lastAxis);
+      if (poseChanged && lastPose && motion) {
+        transition = { pixels: outputPixels.slice(), hotspot: lastHotspot, start: now };
+      }
+      if (!motion) transition = undefined;
+      const frameChanged = poseChanged || frame !== lastFrame;
+      if (frameChanged) {
+        frameContext.clearRect(0, 0, frameWidth, frameHeight);
         if (isHandPose(pose)) {
-          context.imageSmoothingEnabled = false;
-          context.drawImage(image, handFrames[pose] * frameWidth, tilt * frameHeight, frameWidth, frameHeight,
+          frameContext.drawImage(image, handFrames[pose] * frameWidth, tilt * frameHeight, frameWidth, frameHeight,
             0, 0, frameWidth, frameHeight);
+        } else if (pose === "typing") {
+          drawTyping(frameContext, frame);
         } else {
-          drawSymbol(context, pose, axis);
+          drawSymbol(frameContext, pose, axis);
         }
+        goalPixels = new Uint32Array(frameContext.getImageData(0, 0, frameWidth, frameHeight).data.buffer);
         cursor.dataset.pose = pose;
         cursor.dataset.tilt = String(tilt);
         lastPose = pose;
-        lastTilt = tilt;
+        lastFrame = frame;
         lastAxis = axis;
       }
 
-      const hotspot = hotspotFor(pose);
+      const end = hotspotFor(pose);
+      let hotspot = end;
+      if (transition) {
+        const duration = press ? 70 : 108;
+        const progress = Math.min(1, ((now - transition.start) + 12) / duration);
+        hotspot = {
+          x: Math.round(transition.hotspot.x + (end.x - transition.hotspot.x) * progress),
+          y: Math.round(transition.hotspot.y + (end.y - transition.hotspot.y) * progress),
+        };
+        dissolveFrame(outputPixels, transition, goalPixels, hotspot, end, progress);
+        context.putImageData(output, 0, 0);
+        if (progress >= 1) transition = undefined;
+      } else if (frameChanged || !motion) {
+        outputPixels.set(goalPixels);
+        context.putImageData(output, 0, 0);
+      }
+      lastHotspot = hotspot;
       const x = (Math.round(pointer.x / pixelSize) - hotspot.x) * pixelSize;
       const y = (Math.round(pointer.y / pixelSize) - hotspot.y) * pixelSize;
       cursor.style.left = `${x}px`;
@@ -218,6 +327,29 @@ export function HandCursor({ pixelSize, motion }: { pixelSize: number; motion: b
       cancelAnimationFrame(animation);
       animation = 0;
       cursor.hidden = true;
+      lastPose = undefined;
+      transition = undefined;
+      if (keystroke) schedule();
+    }
+
+    function stopTyping() {
+      keystroke = undefined;
+      typingCanvas.hidden = true;
+    }
+
+    function blur() {
+      stopTyping();
+      leave();
+    }
+
+    function type(event: Event) {
+      if (!motionEnabled.current || !(event.target instanceof HTMLElement)) return;
+      const field = event.target.closest<HTMLElement>(editable);
+      if (!field || !field.contains(document.activeElement) || field.closest(disabled)) return;
+      if (field instanceof HTMLInputElement && !["text", "search", "email", "password", "tel", "url", "number"].includes(field.type)) return;
+      const strike = keystroke?.field === field ? keystroke.strike + 1 : 1;
+      keystroke = { field, time: performance.now(), strike };
+      schedule();
     }
 
     function track(event: PointerEvent) {
@@ -270,7 +402,10 @@ export function HandCursor({ pixelSize, motion }: { pixelSize: number; motion: b
 
     cursor.style.width = `${frameWidth * pixelSize}px`;
     cursor.style.height = `${frameHeight * pixelSize}px`;
+    typingCanvas.style.width = cursor.style.width;
+    typingCanvas.style.height = cursor.style.height;
     image.addEventListener("load", onImageLoad);
+    typingImage.addEventListener("load", schedule);
     root.addEventListener("pointerover", track);
     root.addEventListener("pointermove", track);
     root.addEventListener("pointerdown", track);
@@ -278,14 +413,17 @@ export function HandCursor({ pixelSize, motion }: { pixelSize: number; motion: b
     root.addEventListener("pointerleave", leave);
     root.addEventListener("pointercancel", leave);
     root.addEventListener("lostpointercapture", releaseHandle);
-    window.addEventListener("blur", leave);
+    root.addEventListener("input", type);
+    root.addEventListener("focusout", stopTyping);
+    window.addEventListener("blur", blur);
     refresh.current = schedule;
     compact.addEventListener("change", schedule);
 
     return () => {
       dropState.disconnect();
-      leave();
+      blur();
       image.removeEventListener("load", onImageLoad);
+      typingImage.removeEventListener("load", schedule);
       root.removeEventListener("pointerover", track);
       root.removeEventListener("pointermove", track);
       root.removeEventListener("pointerdown", track);
@@ -293,11 +431,18 @@ export function HandCursor({ pixelSize, motion }: { pixelSize: number; motion: b
       root.removeEventListener("pointerleave", leave);
       root.removeEventListener("pointercancel", leave);
       root.removeEventListener("lostpointercapture", releaseHandle);
-      window.removeEventListener("blur", leave);
+      root.removeEventListener("input", type);
+      root.removeEventListener("focusout", stopTyping);
+      window.removeEventListener("blur", blur);
       refresh.current = null;
       compact.removeEventListener("change", schedule);
     };
   }, [pixelSize]);
 
-  return <canvas ref={ref} className="desktop__hand pixel" width={frameWidth} height={frameHeight} aria-hidden="true" hidden />;
+  return (
+    <>
+      <canvas ref={ref} className="desktop__hand pixel" width={frameWidth} height={frameHeight} aria-hidden="true" hidden />
+      <canvas ref={typingRef} className="desktop__typing-hands pixel" width={frameWidth} height={frameHeight} aria-hidden="true" hidden />
+    </>
+  );
 }

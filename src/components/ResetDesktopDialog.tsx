@@ -28,7 +28,7 @@ export function ResetDesktopDialog({ onCancel, onReset }: {
     >
       <div className="desktop-dialog__body">
         <p id="reset-desktop-description">
-          This restores the default desktop and accessibility settings. It also deletes notes and pets saved in this browser.
+          This restores the default desktop and accessibility settings. It also deletes calendar events, notes, and pets saved in this browser.
         </p>
         {error && <p role="alert">The browser blocked access to saved desktop data. Try again.</p>}
         <div className="desktop-dialog__actions">
