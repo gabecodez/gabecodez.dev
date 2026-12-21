@@ -198,8 +198,9 @@ def silver(normal):
     bounce = np.exp(-((rx - .69) / .54) ** 2 - ((ry - .43) / .77) ** 2)
     brightness = .18 + .52 * softbox + .54 * glint + .29 * bounce
     low = np.array((65, 69, 80))
-    high = np.array((255, 254, 251))
-    levels = np.rint(np.clip(brightness, 0, 1) * 36) / 36
+    high = np.array((255, 255, 255))
+    contrast = (brightness - .45) * 1.14 + .478
+    levels = np.rint(np.clip(contrast, 0, 1) * 36) / 36
     return low + (high - low) * levels[..., None]
 
 

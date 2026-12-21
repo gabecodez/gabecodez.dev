@@ -8,6 +8,7 @@ import { useDesktopPets } from "./desktopPets";
 import { DesktopScrollArea } from "./DesktopScrollArea";
 import { desktopStorage } from "./desktopStorage";
 import { DesktopArrangement, type DesktopItem } from "./DesktopArrangement";
+import { DesktopContextMenu, type DesktopContextAction } from "./DesktopContextMenu";
 import { DesktopWindow, type WindowArrangement } from "./DesktopWindow";
 import { HandCursor } from "./HandCursor";
 import { Notes } from "./Notes";
@@ -36,6 +37,8 @@ const apps = {
   trash: { name: "Trash", title: "Trash", position: { x: 180, y: 52 } },
 };
 type AppId = keyof typeof apps;
+type ContextTarget = { trigger: string; x: number; y: number } &
+  ({ kind: "desktop" } | { kind: "shortcut" | "window" | "taskbar"; app: AppId });
 const appIds = Object.keys(apps) as AppId[];
 
 function AppIcon({ id }: { id: AppId }) {
@@ -135,6 +138,7 @@ function DesktopSession({ children, settings, focusOnMount, onReset, switchView 
   const { order, minimized } = windowSession;
   const [showDesktop, setShowDesktop] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [contextMenu, setContextMenu] = useState<ContextTarget | null>(null);
   const [dialog, setDialog] = useState<"accessibility" | "reset" | null>(null);
   const [wallpaper, setWallpaper] = useState(() => {
     try {
@@ -271,6 +275,59 @@ function DesktopSession({ children, settings, focusOnMount, onReset, switchView 
     setDialog(null);
   }
 
+  function requestContextMenu(target: EventTarget, point?: { x: number; y: number }) {
+    if (dialog || !(target instanceof HTMLElement || target instanceof SVGElement)) return false;
+    const shortcut = target.closest<HTMLElement>(".shortcut");
+    const task = target.closest<HTMLElement>(".taskbar__app");
+    const win = target.closest(".window__bar")?.closest<HTMLElement>(".window") ??
+      (!point && target.matches(".window") ? target : null);
+    const trigger = shortcut ?? task ?? win ?? (target.id === "desktop-workspace" ? target : null);
+    if (!trigger) return false;
+    const bounds = trigger.getBoundingClientRect();
+    const position = point ?? { x: bounds.left + 8, y: bounds.top + Math.min(30, bounds.height) };
+    const anchor = { ...position, trigger: trigger.id };
+    if (shortcut || task || win) {
+      const suffix = shortcut ? "-shortcut" : task ? "-task" : "-window";
+      const app = appIds.find((id) => id + suffix === trigger.id);
+      if (!app) return false;
+      setContextMenu({ ...anchor, app, kind: shortcut ? "shortcut" : task ? "taskbar" : "window" });
+    } else {
+      setContextMenu({ ...anchor, kind: "desktop" });
+    }
+    setMenuOpen(false);
+    return true;
+  }
+
+  function dismissContextMenu(restoreFocus: boolean) {
+    if (restoreFocus && contextMenu) focusTarget.current = contextMenu.trigger;
+    setContextMenu(null);
+  }
+
+  function contextActions(menu: ContextTarget): DesktopContextAction[] {
+    if (menu.kind === "desktop") {
+      return [
+        ...(canShowDesktop ? [{ label: showDesktop ? "Restore windows" : "Show desktop", run: () => setShowDesktop(!showDesktop) }] : []),
+        { label: "Next wallpaper", run: () => selectWallpaper(wallpapers[(wallpapers.indexOf(wallpaper) + 1) % wallpapers.length]!) },
+        { label: "Accessibility settings", run: () => showSettings(menu.trigger) },
+      ];
+    }
+    const { app } = menu;
+    if (menu.kind === "shortcut") {
+      return [
+        { label: "Open", run: () => openApp(app) },
+        ...(app === "trash" ? [] : [{ label: "Move to Trash", run: () => {
+          trashShortcut(app);
+          focusTarget.current = "trash-shortcut";
+        } }]),
+      ];
+    }
+    return [
+      ...(menu.kind === "taskbar" ? [{ label: "Open", run: () => openApp(app) }] : []),
+      ...(!showDesktop && !minimized.includes(app) ? [{ label: "Minimize", run: () => hideApp(app, false) }] : []),
+      { label: "Close", run: () => hideApp(app, true) },
+    ];
+  }
+
   function arrangeItem(item: DesktopItem<AppId>, x: number, y: number, resize: boolean) {
     const { id, name, kind } = item;
     if (kind === "window") {
@@ -375,8 +432,14 @@ function DesktopSession({ children, settings, focusOnMount, onReset, switchView 
       data-reordering={Boolean(shortcutDrag.drag || taskDrag.drag)}
       data-drop-blocked={(shortcutDrag.drag ?? taskDrag.drag)?.target === null}
       onDragStart={(event) => event.preventDefault()}
+      onContextMenu={(event) => {
+        if (event.defaultPrevented) return;
+        if (requestContextMenu(event.target, { x: event.clientX, y: event.clientY })) event.preventDefault();
+      }}
       style={{ "--desktop-pixel": pixelSize + "px" } as CSSProperties}
       onKeyDown={(event) => {
+        if (!event.defaultPrevented && (event.key === "ContextMenu" || (event.key === "F10" && event.shiftKey)) &&
+            requestContextMenu(event.target)) event.preventDefault();
         if (event.key === "Escape" && !event.defaultPrevented) selection.clear();
       }}
     >
@@ -390,7 +453,11 @@ function DesktopSession({ children, settings, focusOnMount, onReset, switchView 
         <button className="desktop-skip" type="button" onClick={switchView}>Open plain portfolio</button>
       </nav>
       <div
+        id="desktop-workspace"
         className="desktop__workspace"
+        role="group"
+        aria-label="Desktop workspace"
+        tabIndex={0}
         data-has-pets={desktopPets.pets.length > 0}
         data-mobile-pets={!active || active === "pets"}
         inert={dialog !== null}
@@ -560,6 +627,13 @@ function DesktopSession({ children, settings, focusOnMount, onReset, switchView 
           <Clock onOpen={() => openApp("calendar")} />
         </div>
       </footer>
+      {contextMenu && <DesktopContextMenu
+        x={contextMenu.x}
+        y={contextMenu.y}
+        label={contextMenu.kind === "desktop" ? "Desktop actions" : `${apps[contextMenu.app].name} actions`}
+        actions={contextActions(contextMenu)}
+        onDismiss={dismissContextMenu}
+      />}
       {dialog === "reset" && <ResetDesktopDialog onCancel={closeDialog} onReset={onReset} />}
       {dialog === "accessibility" && (
         <AccessibilityDialog settings={settings} onClose={closeDialog} switchView={switchView}>

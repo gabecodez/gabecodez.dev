@@ -580,6 +580,39 @@
   border-top: 1px solid var(--vox-lo);
 }
 
+.desktop-context-menu {
+  position: fixed;
+  z-index: 4;
+  width: min(190px, calc(100vw - 8px));
+  max-height: calc(100dvh - 8px);
+  overflow: auto;
+  padding: 3px;
+  border: 2px solid;
+  border-color: var(--vox-hi) var(--vox-dk) var(--vox-dk) var(--vox-hi);
+  background: var(--vox-silver);
+  color: var(--vox-ink);
+  box-shadow: 3px 3px 0 #180f2b66;
+  font: 700 12px/1.3 var(--vox-font);
+}
+
+.desktop-context-menu button {
+  display: block;
+  width: 100%;
+  min-height: 38px;
+  padding: 7px 8px;
+  text-align: left;
+}
+
+.desktop-context-menu button:hover, .desktop-context-menu button:focus-visible {
+  background: var(--vox-title);
+  color: white;
+  outline-offset: -2px;
+}
+
+@media (pointer: coarse) {
+  .desktop-context-menu button { min-height: 44px; }
+}
+
 .desktop__modal {
   position: fixed;
   inset: 0;
