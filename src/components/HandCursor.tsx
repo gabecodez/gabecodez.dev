@@ -26,6 +26,7 @@ const clickHotspots = ([
 const clickTravel = 138;
 const clickHold = 34;
 const clickReturn = 152;
+const hoverCycle = 1050;
 const waveSteps = 28;
 const waveDuration = 1080;
 const waveDelay = 1600;
@@ -90,15 +91,10 @@ function grabPose(press: Press, now: number, resting: HandPose): HandPose {
 function clickFrame(press: Press, now: number) {
   const last = clickHotspots.length - 1;
   const elapsed = Math.max(0, now - press.start);
-  const cycle = clickTravel + clickHold + clickReturn;
-  if (press.released !== null) {
-    const cyclesToPlay = Math.max(1, Math.ceil((press.released - press.start) / cycle));
-    if (elapsed >= cyclesToPlay * cycle) return null;
-  }
-  const phase = elapsed % cycle;
-  if (phase < clickTravel) return Math.floor(phase / clickTravel * last);
-  const retreat = Math.max(0, phase - clickTravel - clickHold);
-  return last - Math.floor(retreat / clickReturn * last);
+  if (elapsed < clickTravel) return Math.floor(elapsed / clickTravel * last);
+  if (press.released === null) return last;
+  const retreat = Math.max(0, now - Math.max(press.start + clickTravel + clickHold, press.released));
+  return retreat < clickReturn ? last - Math.floor(retreat / clickReturn * last) : null;
 }
 
 function hotspotFor(pose: CursorPose) {
@@ -373,7 +369,7 @@ export function HandCursor({ pixelSize, motion }: { pixelSize: number; motion: b
         clickableSince = now;
       }
       const interactive = Boolean(action);
-      const hoverAge = now - clickableSince;
+      const hoverPhase = (now - clickableSince) % hoverCycle;
       const canGrab = Boolean(target.closest(grabHandle)) ||
         (!compact.matches && Boolean(target.closest(movableTitle)));
 
@@ -391,7 +387,7 @@ export function HandCursor({ pixelSize, motion }: { pixelSize: number; motion: b
       } else if (holding) {
         pose = "tap";
       } else if (motion && !press && interactive &&
-          ((hoverAge >= 70 && hoverAge < 190) || (hoverAge >= 290 && hoverAge < 410))) {
+          ((hoverPhase >= 70 && hoverPhase < 190) || (hoverPhase >= 290 && hoverPhase < 410))) {
         pose = "tap";
       }
       const idle = now - lastActivity - waveDelay;
