@@ -12,9 +12,17 @@ import {
 
 type Position = { x: number; y: number };
 type Geometry = Position & { width?: number; height?: number };
+const resizeEdges = ["n", "e", "s", "w", "nw", "ne", "sw", "se"] as const;
+type ResizeEdge = (typeof resizeEdges)[number];
+
+function resizeAxis(edge: ResizeEdge) {
+  if (edge.length === 1) return edge === "e" || edge === "w" ? "horizontal" : "vertical";
+  return edge === "nw" || edge === "se" ? "diagonal" : "reverse";
+}
+
 type Gesture = {
   id: number;
-  kind: "move" | "resize";
+  edge: ResizeEdge | null;
   pointer: Position;
   bounds: DOMRect;
   moved: boolean;
@@ -87,22 +95,30 @@ export function DesktopWindow({
     return () => observer.disconnect();
   }, [hidden, maximized]);
 
-  function updateGeometry(bounds: DOMRect, dx: number, dy: number, resize: boolean) {
+  function updateGeometry(bounds: DOMRect, dx: number, dy: number, edge: ResizeEdge | null) {
     const area = ref.current?.parentElement?.getBoundingClientRect();
     if (!area) return;
 
-    const maxWidth = Math.max(0, area.right - bounds.left);
-    const maxHeight = Math.max(0, area.bottom - bounds.top);
-    const width = resize ? clamp(bounds.width + dx, Math.min(300, maxWidth), maxWidth) : bounds.width;
-    const height = resize ? clamp(bounds.height + dy, Math.min(240, maxHeight), maxHeight) : bounds.height;
-    const left = clamp(bounds.left + (resize ? 0 : dx), area.left, area.right - width);
-    const top = clamp(bounds.top + (resize ? 0 : dy), area.top, area.bottom - height);
+    let { left, top, right, bottom } = bounds;
+    if (edge) {
+      if (edge.includes("w")) left = clamp(left + dx, area.left, Math.max(area.left, right - 300));
+      if (edge.includes("e")) right = clamp(right + dx, Math.min(area.right, left + 300), area.right);
+      if (edge.includes("n")) top = clamp(top + dy, area.top, Math.max(area.top, bottom - 240));
+      if (edge.includes("s")) bottom = clamp(bottom + dy, Math.min(area.bottom, top + 240), area.bottom);
+    } else {
+      left = clamp(left + dx, area.left, area.right - bounds.width);
+      top = clamp(top + dy, area.top, area.bottom - bounds.height);
+      right = left + bounds.width;
+      bottom = top + bounds.height;
+    }
+    const width = right - left;
+    const height = bottom - top;
 
     setGeometry((current) => ({
       x: left - area.left - (area.width - width) / 2,
       y: top - area.top - (area.height - height) / 2,
-      width: resize ? width : current.width,
-      height: resize ? height : current.height,
+      width: edge?.match(/[ew]/) ? width : current.width,
+      height: edge?.match(/[ns]/) ? height : current.height,
     }));
     return { left: left - area.left, top: top - area.top, width, height };
   }
@@ -112,7 +128,7 @@ export function DesktopWindow({
     if (!element || hidden || maximized || matchMedia("(max-width: 720px)").matches) {
       return "Move and resize are available for restored windows on larger screens.";
     }
-    const bounds = updateGeometry(element.getBoundingClientRect(), dx, dy, resize);
+    const bounds = updateGeometry(element.getBoundingClientRect(), dx, dy, resize ? "se" : null);
     if (!bounds) return "Window position is unavailable.";
     return resize
       ? `${title}: ${Math.round(bounds.width)} pixels wide and ${Math.round(bounds.height)} pixels tall.`
@@ -121,15 +137,15 @@ export function DesktopWindow({
 
   useImperativeHandle(arrangementRef, () => ({ adjust }));
 
-  function startGesture(event: PointerEvent<HTMLElement>, kind: Gesture["kind"]) {
+  function startGesture(event: PointerEvent<HTMLElement>, edge: ResizeEdge | null) {
     const element = ref.current;
-    if (!element || !event.isPrimary || event.button !== 0) return;
+    if (!element || gesture.current || !event.isPrimary || event.button !== 0) return;
     suppressDoubleClick.current = false;
     if (maximized || matchMedia("(max-width: 720px)").matches) return;
 
     gesture.current = {
       id: event.pointerId,
-      kind,
+      edge,
       pointer: { x: event.clientX, y: event.clientY },
       bounds: element.getBoundingClientRect(),
       moved: false,
@@ -146,8 +162,8 @@ export function DesktopWindow({
 
     start.moved = true;
     suppressDoubleClick.current = true;
-    if (start.kind === "move") setMoving(true);
-    updateGeometry(start.bounds, dx, dy, start.kind === "resize");
+    if (!start.edge) setMoving(true);
+    updateGeometry(start.bounds, dx, dy, start.edge);
   }
 
   function endGesture(event: PointerEvent<HTMLElement>) {
@@ -210,7 +226,7 @@ export function DesktopWindow({
           id={`${id}-title`}
           className="window__title"
           data-moving={moving || undefined}
-          onPointerDown={(event) => startGesture(event, "move")}
+          onPointerDown={(event) => startGesture(event, null)}
           onDoubleClick={() => {
             if (!suppressDoubleClick.current && !matchMedia("(max-width: 720px)").matches) {
               setMaximized((current) => !current);
@@ -251,17 +267,25 @@ export function DesktopWindow({
         </div>
       </header>
       {children}
-      {!maximized && (
-        <button
-          type="button"
-          className="window__resize"
-          aria-label="Resize window with arrow keys"
-          title="Resize window"
-          onPointerDown={(event) => startGesture(event, "resize")}
-          onKeyDown={(event) => adjustWithKeyboard(event, true)}
-          {...gestureHandlers}
-        />
-      )}
+      {!maximized && resizeEdges.map((edge) => {
+        const props = {
+          className: "window__resize",
+          "data-resize-edge": edge,
+          "data-resize-axis": resizeAxis(edge),
+          onPointerDown: (event: PointerEvent<HTMLElement>) => startGesture(event, edge),
+          ...gestureHandlers,
+        };
+        return edge === "se" ? (
+          <button
+            key={edge}
+            type="button"
+            aria-label="Resize window with arrow keys"
+            title="Resize window"
+            onKeyDown={(event) => adjustWithKeyboard(event, true)}
+            {...props}
+          />
+        ) : <span key={edge} aria-hidden="true" {...props} />;
+      })}
     </WindowElement>
   );
 }

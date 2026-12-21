@@ -13,7 +13,8 @@ type Walker = {
   happyUntil: number;
 };
 
-type Toss = {
+type YardItem = {
+  id: number;
   owner: string;
   kind: Toy;
   start: number;
@@ -21,7 +22,7 @@ type Toss = {
   x: number;
   lift: number;
   age: number;
-  returning: boolean;
+  state: "airborne" | "floor" | "held" | "returning";
 };
 
 type Grab = {
@@ -54,10 +55,15 @@ export function PetYard({ pets, pixelSize, motion, ref }: {
   ref: Ref<PetYardHandle>;
 }) {
   const yardRef = useRef<HTMLElement>(null);
-  const toyRef = useRef<HTMLSpanElement>(null);
+  const itemButtons = useRef(new Map<number, HTMLButtonElement>());
   const buttons = useRef(new Map<string, HTMLButtonElement>());
   const walkers = useRef(new Map<string, Walker>());
-  const toy = useRef<Toss | null>(null);
+  const items = useRef(new Map<number, YardItem>());
+  const fetching = useRef(new Map<string, number>());
+  const nextId = useRef(0);
+  const [yardItems, setYardItems] = useState<YardItem[]>([]);
+  const itemDrag = useRef<{ id: number; pointer: number; x: number; y: number; lift: number; moved: boolean } | null>(null);
+  const suppressItemClick = useRef<number | null>(null);
   const grab = useRef<Grab | null>(null);
   const ignoreClick = useRef<string | null>(null);
   const reduced = useRef(!motion);
@@ -81,15 +87,18 @@ export function PetYard({ pets, pixelSize, motion, ref }: {
     const walker = walkers.current.get(id);
     const yard = yardRef.current;
     if (!walker || !yard?.clientWidth) return;
-    if (reduced.current) {
-      reactTo(walker, kind, kind === "treat" ? "ate the treat" : "fetched the ball");
-      return;
-    }
     const width = yard.clientWidth;
     const direction = walker.x > width / 2 ? -1 : 1;
     const target = clamp(walker.x + direction * Math.min(148, width / 3), halfWidth, width - halfWidth);
     const start = clamp(target - direction * 85, halfWidth, width - halfWidth);
-    toy.current = { owner: id, kind, start, target, x: start, lift: 0, age: 0, returning: false };
+    const idForItem = ++nextId.current;
+    const item: YardItem = {
+      id: idForItem, owner: id, kind, start, target, x: reduced.current ? target : start,
+      lift: 0, age: 0, state: reduced.current ? "floor" : "airborne",
+    };
+    items.current.set(item.id, item);
+    setYardItems((current) => [...current, item]);
+    if (!fetching.current.has(id)) fetching.current.set(id, item.id);
     setMessage(kind === "ball" ? `Ball thrown for ${walker.pet.name}.` : `Treat tossed for ${walker.pet.name}.`);
   }
 
@@ -111,7 +120,13 @@ export function PetYard({ pets, pixelSize, motion, ref }: {
     for (const id of walkers.current.keys()) {
       if (!present.has(id)) walkers.current.delete(id);
     }
-    if (toy.current && !present.has(toy.current.owner)) toy.current = null;
+    for (const id of fetching.current.keys()) {
+      if (!present.has(id)) {
+        const item = items.current.get(fetching.current.get(id)!);
+        if (item?.state === "returning") item.state = "floor";
+        fetching.current.delete(id);
+      }
+    }
     if (grab.current && !present.has(grab.current.id)) grab.current = null;
     pets.forEach((pet, index) => {
       if (walkers.current.has(pet.id)) return;
@@ -127,10 +142,8 @@ export function PetYard({ pets, pixelSize, motion, ref }: {
 
   useEffect(() => {
     const yard = yardRef.current;
-    const thrown = toyRef.current;
-    if (!yard || !thrown) return;
+    if (!yard) return;
     const area = yard;
-    const prop = thrown;
     let frame = 0;
     let last = 0;
     const snap = (value: number) => Math.round(value / pixelSize) * pixelSize;
@@ -138,7 +151,13 @@ export function PetYard({ pets, pixelSize, motion, ref }: {
     function updateMotion() {
       reduced.current = !motion;
       if (!reduced.current) return;
-      toy.current = null;
+      for (const item of items.current.values()) {
+        if (item.state === "airborne") {
+          item.x = item.target;
+          item.state = "floor";
+        }
+        if (item.state !== "held") item.lift = 0;
+      }
       for (const walker of walkers.current.values()) {
         walker.vx = 0;
         walker.vy = 0;
@@ -155,17 +174,33 @@ export function PetYard({ pets, pixelSize, motion, ref }: {
         const minX = Math.min(halfWidth, width / 2);
         const maxX = width - minX;
         const ground = height - 5;
-        const item = toy.current;
-        if (item && !item.returning) {
+        for (const item of items.current.values()) {
+          if (item.state === "held") continue;
           item.age += dt;
+          if (item.state !== "airborne") continue;
           const progress = Math.min(1, item.age / 0.58);
           item.x = item.start + (item.target - item.start) * progress;
           item.lift = Math.sin(progress * Math.PI) * Math.min(52, ground / 3);
+          if (progress === 1) item.state = "floor";
         }
         for (const walker of walkers.current.values()) {
           const held = grab.current?.id === walker.pet.id && grab.current.moved;
           const airborne = walker.lift > 0 || walker.vy > 0;
-          const chase = item?.owner === walker.pet.id && (item.age >= 0.48 || item.returning) ? item : null;
+          const target = items.current.get(fetching.current.get(walker.pet.id) ?? 0);
+          const chase = target && (target.state === "floor" || target.state === "returning") ? target : null;
+          function finish(item: YardItem) {
+            fetching.current.delete(walker.pet.id);
+            if (item.kind === "treat") {
+              items.current.delete(item.id);
+              setYardItems((current) => current.filter((candidate) => candidate.id !== item.id));
+            } else {
+              item.state = "floor";
+              item.lift = 0;
+              if (!reduced.current) item.x = walker.x;
+            }
+            reactTo(walker, item.kind, item.kind === "treat" ? "ate the treat" : "fetched the ball");
+          }
+          if (!held && reduced.current && chase && chase.age >= 0.45) finish(chase);
           if (!held && !reduced.current) {
             if (airborne) {
               walker.x += walker.vx * dt;
@@ -176,18 +211,15 @@ export function PetYard({ pets, pixelSize, motion, ref }: {
                 walker.vx *= 0.35;
               }
             } else if (chase) {
-              const destination = clamp(chase.returning ? chase.start : chase.target, minX, maxX);
+              const destination = clamp(chase.state === "returning" ? chase.start : chase.x, minX, maxX);
               const gap = destination - walker.x;
               if (Math.abs(gap) > 3) {
                 walker.direction = Math.sign(gap);
                 walker.x += walker.direction * Math.min(Math.abs(gap), 130 * dt);
-              } else if (chase.returning || chase.age >= 0.58) {
-                if (chase.kind === "ball" && !chase.returning) {
-                  chase.returning = true;
-                } else {
-                  toy.current = null;
-                  reactTo(walker, chase.kind, chase.kind === "treat" ? "ate the treat" : "fetched the ball");
-                }
+              } else if (chase.kind === "ball" && chase.state !== "returning") {
+                chase.state = "returning";
+              } else {
+                finish(chase);
               }
             } else if (now > walker.happyUntil) {
               walker.x += walker.direction * 24 * dt;
@@ -196,7 +228,7 @@ export function PetYard({ pets, pixelSize, motion, ref }: {
           }
           walker.x = clamp(walker.x, minX, maxX);
           walker.lift = clamp(walker.lift, 0, Math.max(0, ground - spriteHeight));
-          if (chase?.returning) {
+          if (chase?.state === "returning") {
             chase.x = walker.x + walker.direction * halfWidth * 0.72;
             chase.lift = walker.lift + spriteHeight * 0.34;
           }
@@ -213,11 +245,26 @@ export function PetYard({ pets, pixelSize, motion, ref }: {
           button.dataset.held = String(Boolean(held));
           button.dataset.reaction = happy ? walker.reaction : "";
         }
-        const current = toy.current;
-        prop.hidden = !current;
-        if (current) {
-          prop.dataset.toy = current.kind;
-          prop.style.transform = `translate(${snap(current.x - 4)}px, ${snap(ground - 8 - current.lift)}px)`;
+        const piles = new Map<number, YardItem[]>();
+        const spacing = 22;
+        for (const item of items.current.values()) {
+          item.x = clamp(item.x, 8, Math.max(8, width - 8));
+          if (item.state !== "floor") continue;
+          const column = Math.round(item.x / spacing);
+          const pile = piles.get(column) ?? [];
+          pile.push(item);
+          piles.set(column, pile);
+        }
+        for (const pile of piles.values()) {
+          const step = Math.min(10, Math.max(0, ground - 24) / Math.max(1, pile.length - 1));
+          pile.forEach((item, index) => { item.lift = index * step; });
+        }
+        for (const item of items.current.values()) {
+          const element = itemButtons.current.get(item.id);
+          if (!element) continue;
+          const lift = Math.min(item.lift, ground - 14);
+          element.style.transform = `translate(${snap(item.x - 10)}px, ${snap(ground - 20 - lift)}px)`;
+          element.dataset.state = item.state;
         }
       }
       frame = requestAnimationFrame(tick);
@@ -278,9 +325,84 @@ export function PetYard({ pets, pixelSize, motion, ref }: {
     if (toss) reactTo(walker, "toss", "took a little tumble");
   }
 
+  function offerItem(item: YardItem) {
+    const walker = walkers.current.get(item.owner) ?? walkers.current.values().next().value;
+    if (!walker) return;
+    for (const [id, target] of fetching.current) {
+      const previous = items.current.get(target);
+      if (id === walker.pet.id || target === item.id) {
+        if (previous?.state === "returning") previous.state = "floor";
+        fetching.current.delete(id);
+      }
+    }
+    item.owner = walker.pet.id;
+    fetching.current.set(item.owner, item.id);
+    setMessage(`${item.kind === "ball" ? "Ball offered" : "Treat offered"} to ${walker.pet.name}.`);
+  }
+
+  function startItem(event: PointerEvent<HTMLButtonElement>, item: YardItem) {
+    if (!event.isPrimary || event.button !== 0 || itemDrag.current) return;
+    suppressItemClick.current = null;
+    itemDrag.current = {
+      id: item.id, pointer: event.pointerId, x: event.clientX - item.x,
+      y: event.clientY, lift: item.lift, moved: false,
+    };
+    event.currentTarget.setPointerCapture(event.pointerId);
+  }
+
+  function moveItem(event: PointerEvent<HTMLButtonElement>, item: YardItem) {
+    const drag = itemDrag.current;
+    if (!drag || drag.id !== item.id || drag.pointer !== event.pointerId) return;
+    const x = event.clientX - drag.x;
+    const y = drag.y - event.clientY;
+    if (!drag.moved && Math.hypot(x - item.x, y) < 4) return;
+    drag.moved = true;
+    item.state = "held";
+    item.x = x;
+    item.lift = Math.max(0, drag.lift + y);
+  }
+
+  function dropItem(event: PointerEvent<HTMLButtonElement>, item: YardItem) {
+    const drag = itemDrag.current;
+    if (!drag || drag.pointer !== event.pointerId) return;
+    itemDrag.current = null;
+    if (!drag.moved || drag.id !== item.id) return;
+    suppressItemClick.current = item.id;
+    item.state = "floor";
+    item.lift = 0;
+    setMessage(`${item.kind === "ball" ? "Ball" : "Treat"} moved.`);
+  }
+
   return (
     <section ref={yardRef} className="pet-yard" aria-label="Pets on the desktop">
-      <span ref={toyRef} className="pet-yard__toy" aria-hidden="true" hidden />
+      {yardItems.map((item) => (
+        <button key={item.id} className="pet-yard__toy" type="button" data-toy={item.kind}
+          aria-label={`${item.kind === "ball" ? "Ball" : "Treat"} ${item.id}`}
+          title="Drag to move, or click to offer to a pet"
+          ref={(element) => {
+            if (element) itemButtons.current.set(item.id, element);
+            else itemButtons.current.delete(item.id);
+          }}
+          onPointerDown={(event) => startItem(event, item)}
+          onPointerMove={(event) => moveItem(event, item)}
+          onPointerUp={(event) => dropItem(event, item)}
+          onPointerCancel={(event) => dropItem(event, item)}
+          onLostPointerCapture={(event) => dropItem(event, item)}
+          onKeyDown={(event) => {
+            if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+            event.preventDefault();
+            item.state = "floor";
+            item.x += event.key === "ArrowLeft" ? -22 : 22;
+          }}
+          onClick={(event) => {
+            if (event.detail && suppressItemClick.current === item.id) {
+              suppressItemClick.current = null;
+              return;
+            }
+            offerItem(item);
+          }}
+        />
+      ))}
       {pets.map((pet) => (
         <button
           key={pet.id}

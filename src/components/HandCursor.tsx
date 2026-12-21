@@ -13,6 +13,7 @@ const handFrames = {
 type HandPose = keyof typeof handFrames;
 type SymbolPose = "blocked" | "text" | "resize" | "loading";
 type CursorPose = HandPose | SymbolPose;
+type ResizeAxis = "horizontal" | "vertical" | "diagonal" | "reverse";
 type Press = { id: number; kind: "click" | "grab"; start: number; released: number | null };
 
 function pressPose(press: Press, now: number, resting: HandPose): HandPose {
@@ -52,11 +53,11 @@ function isHandPose(pose: CursorPose): pose is HandPose {
 const clickable = "a[href], button:not(:disabled), select:not(:disabled), [role='button']:not([aria-disabled='true'])";
 const disabled = ":disabled, [aria-disabled='true']";
 const textInput = "textarea, input:not([type='button'], [type='submit'], [type='reset'], [type='checkbox'], [type='radio']), [contenteditable]:not([contenteditable='false'])";
-const reorderHandle = ".shortcut, .taskbar__app, .pet-yard__pet";
+const reorderHandle = ".shortcut, .taskbar__app, .pet-yard__pet, .pet-yard__toy, .desktop-scrollbar";
 const movableTitle = ".window[data-maximized='false'] .window__title";
 const resizeHandle = ".window__resize";
 
-function drawSymbol(context: CanvasRenderingContext2D, pose: SymbolPose) {
+function drawSymbol(context: CanvasRenderingContext2D, pose: SymbolPose, axis: ResizeAxis) {
   const pixels: { x: number; y: number }[] = [];
   for (let y = -8; y <= 8; y++) {
     for (let x = -8; x <= 8; x++) {
@@ -64,9 +65,13 @@ function drawSymbol(context: CanvasRenderingContext2D, pose: SymbolPose) {
       const ring = radius >= 5.2 && radius <= 7.1;
       const slash = radius < 6.7 && Math.abs(x + y) <= 1;
       const beam = (x === 0 && Math.abs(y) <= 6) || (Math.abs(y) === 6 && Math.abs(x) <= 3);
-      const arrow = (x === y && Math.abs(x) <= 5) ||
-        (Math.abs(x) === 5 && Math.abs(x - y) <= 4 && Math.sign(x) === Math.sign(y)) ||
-        (Math.abs(y) === 5 && Math.abs(x - y) <= 4 && Math.sign(x) === Math.sign(y));
+      const dx = axis === "vertical" ? y : x;
+      const dy = axis === "vertical" ? x : axis === "reverse" ? -y : y;
+      const arrow = axis === "horizontal" || axis === "vertical"
+        ? (dy === 0 && Math.abs(dx) <= 6) || (Math.abs(dy) === 6 - Math.abs(dx) && Math.abs(dy) <= 3)
+        : (dx === dy && Math.abs(dx) <= 5) ||
+          (Math.abs(dx) === 5 && Math.abs(dx - dy) <= 4 && Math.sign(dx) === Math.sign(dy)) ||
+          (Math.abs(dy) === 5 && Math.abs(dx - dy) <= 4 && Math.sign(dx) === Math.sign(dy));
       const pointer = x >= 0 && y >= 0 && y <= 8 && x <= Math.min(y, 4);
       if ((pose === "blocked" && (ring || slash)) || (pose === "text" && beam) ||
           (pose === "resize" && arrow) || (pose === "loading" && pointer)) {
@@ -103,11 +108,12 @@ export function HandCursor({ pixelSize, motion }: { pixelSize: number; motion: b
     image.src = sprite;
     const compact = matchMedia("(max-width: 720px)");
     let pointer: { x: number; y: number; buttons: number } | null = null;
-    let heldHandle: { id: number; pose: "grab" | "resize" } | null = null;
+    let heldHandle: { id: number; pose: "grab" | "resize"; axis?: ResizeAxis } | null = null;
     let press: Press | null = null;
     let animation = 0;
     let lastPose: CursorPose | undefined;
     let lastTilt = -1;
+    let lastAxis: ResizeAxis | undefined;
     let lean = 0;
     let swing = 0;
     let impulse = 0;
@@ -130,6 +136,8 @@ export function HandCursor({ pixelSize, motion }: { pixelSize: number; motion: b
         Boolean(root.querySelector(".desktop__selection")));
       const blocked = reordering ? root.dataset.dropBlocked === "true" : !dragging && Boolean(target.closest(disabled));
       const resizing = heldHandle?.pose === "resize" || (!dragging && Boolean(target.closest(resizeHandle)));
+      const axis = heldHandle?.axis ??
+        (target.closest<HTMLElement>(resizeHandle)?.dataset.resizeAxis as ResizeAxis | undefined) ?? "diagonal";
       const typing = !dragging && Boolean(target.closest(textInput));
       const interactive = Boolean(target.closest(clickable));
       const canGrab = Boolean(target.closest(reorderHandle)) ||
@@ -171,19 +179,20 @@ export function HandCursor({ pixelSize, motion }: { pixelSize: number; motion: b
         swing = 0;
       }
       const tilt = isHandPose(pose) ? 2 + Math.max(-2, Math.min(2, Math.round(lean))) : 2;
-      if (pose !== lastPose || tilt !== lastTilt) {
+      if (pose !== lastPose || tilt !== lastTilt || axis !== lastAxis) {
         context.clearRect(0, 0, frameWidth, frameHeight);
         if (isHandPose(pose)) {
           context.imageSmoothingEnabled = false;
           context.drawImage(image, handFrames[pose] * frameWidth, tilt * frameHeight, frameWidth, frameHeight,
             0, 0, frameWidth, frameHeight);
         } else {
-          drawSymbol(context, pose);
+          drawSymbol(context, pose, axis);
         }
         cursor.dataset.pose = pose;
         cursor.dataset.tilt = String(tilt);
         lastPose = pose;
         lastTilt = tilt;
+        lastAxis = axis;
       }
 
       const hotspot = hotspotFor(pose);
@@ -220,8 +229,9 @@ export function HandCursor({ pixelSize, motion }: { pixelSize: number; motion: b
       const buttons = event.type === "pointerover" ? pointer?.buttons ?? event.buttons : event.buttons;
       if (event.type === "pointerdown" && event.isPrimary && event.button === 0 && event.target instanceof Element) {
         const target = event.target;
-        if (target.closest(resizeHandle)) {
-          heldHandle = { id: event.pointerId, pose: "resize" };
+        const edge = target.closest<HTMLElement>(resizeHandle);
+        if (edge) {
+          heldHandle = { id: event.pointerId, pose: "resize", axis: edge.dataset.resizeAxis as ResizeAxis };
         } else if (target.closest(reorderHandle) || (!compact.matches && target.closest(movableTitle))) {
           heldHandle = { id: event.pointerId, pose: "grab" };
         }

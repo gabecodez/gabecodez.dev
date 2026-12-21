@@ -1,3 +1,4 @@
+import { DesktopScrollArea } from "./DesktopScrollArea";
 import { useEffect, useState } from "react";
 
 const monthFormat = new Intl.DateTimeFormat(undefined, { calendar: "gregory", month: "long", year: "numeric" });
@@ -44,7 +45,7 @@ export function Calendar() {
   }
 
   return (
-    <div className="window__body calendar">
+    <DesktopScrollArea className="window__body calendar">
       <div className="calendar__navigation">
         <button type="button" className="btn" aria-label="Previous month" onClick={() => changeMonth(-1)}>‹</button>
         <h2 id="calendar-month" aria-live="polite">{monthFormat.format(view)}</h2>
@@ -83,6 +84,6 @@ export function Calendar() {
       }}>
         Today
       </button>
-    </div>
+    </DesktopScrollArea>
   );
 }

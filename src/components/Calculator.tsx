@@ -1,3 +1,4 @@
+import { DesktopScrollArea } from "./DesktopScrollArea";
 import { useReducer, type KeyboardEvent } from "react";
 
 type Operator = "+" | "−" | "×" | "÷";
@@ -106,7 +107,7 @@ export function Calculator() {
   }
 
   return (
-    <div className="window__body calculator" id="calculator-keypad" tabIndex={0} onKeyDown={handleKey} aria-label="Calculator keypad">
+    <DesktopScrollArea className="window__body calculator" id="calculator-keypad" tabIndex={0} onKeyDown={handleKey} aria-label="Calculator keypad">
       <div className="calculator__display">
         <span className="calculator__operation" aria-hidden="true">
           {state.total !== null && `${formatNumber(state.total)} ${state.operator}`}
@@ -127,6 +128,6 @@ export function Calculator() {
           </button>
         ))}
       </div>
-    </div>
+    </DesktopScrollArea>
   );
 }

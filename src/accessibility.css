@@ -40,7 +40,7 @@
   cursor: pointer;
 }
 
-.desktop[data-system-cursor="true"] :is(.shortcut, .taskbar__app, .pet-yard__pet, .window[data-maximized="false"] .window__title) {
+.desktop[data-system-cursor="true"] :is(.shortcut, .taskbar__app, .pet-yard__pet, .pet-yard__toy, .desktop-scrollbar, .window[data-maximized="false"] .window__title) {
   cursor: grab;
 }
 
@@ -48,9 +48,10 @@
   cursor: grabbing;
 }
 
-.desktop[data-system-cursor="true"] .window__resize {
-  cursor: nwse-resize;
-}
+.desktop[data-system-cursor="true"] .window__resize { cursor: nwse-resize; }
+.desktop[data-system-cursor="true"] [data-resize-axis="reverse"] { cursor: nesw-resize; }
+.desktop[data-system-cursor="true"] [data-resize-axis="horizontal"] { cursor: ew-resize; }
+.desktop[data-system-cursor="true"] [data-resize-axis="vertical"] { cursor: ns-resize; }
 
 .desktop[data-system-cursor="true"] :disabled {
   cursor: not-allowed;
@@ -219,7 +220,7 @@
     box-shadow: none;
   }
 
-  .tag, .desktop-dialog {
+  .tag, .desktop-dialog, .desktop-scrollbar__thumb {
     border-color: CanvasText;
   }
 }

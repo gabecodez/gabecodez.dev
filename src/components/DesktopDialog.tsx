@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef, type ReactNode } from "react";
+import { DesktopScrollArea } from "./DesktopScrollArea";
 
 export function DesktopDialog({ titleId, title, describedBy, alert = false, onClose, children }: {
   titleId: string;
@@ -62,8 +63,10 @@ export function DesktopDialog({ titleId, title, describedBy, alert = false, onCl
         aria-labelledby={titleId}
         aria-describedby={describedBy}
       >
-        <h2 ref={heading} tabIndex={-1} className="desktop-dialog__title" id={titleId}>{title}</h2>
-        {children}
+        <DesktopScrollArea>
+          <h2 ref={heading} tabIndex={-1} className="desktop-dialog__title" id={titleId}>{title}</h2>
+          {children}
+        </DesktopScrollArea>
       </div>
     </div>
   );

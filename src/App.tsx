@@ -1,3 +1,4 @@
+import { DesktopScrollArea } from "./components/DesktopScrollArea";
 import { FileText, GitMerge, ScanBarcode } from "lucide-react";
 import logo from "./logo.svg";
 import langcentralLogo from "./assets/projects/langcentral.svg";
@@ -78,7 +79,7 @@ const publications = [
 export function App() {
   return (
     <Desktop>
-      <div className="window__body">
+      <DesktopScrollArea className="window__body">
         <section className="masthead" aria-labelledby="intro-heading">
           <img
             className="masthead__logo pixel"
@@ -153,7 +154,7 @@ export function App() {
             />
           </ul>
         </section>
-      </div>
+      </DesktopScrollArea>
 
       <footer className="statusbar">
         <span className="statusbar__cell">

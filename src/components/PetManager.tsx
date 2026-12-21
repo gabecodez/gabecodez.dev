@@ -1,3 +1,4 @@
+import { DesktopScrollArea } from "./DesktopScrollArea";
 import { useState, type FormEvent } from "react";
 import { PetSprite, species, type Pet, type Species, type Toy } from "./desktopPets";
 
@@ -26,7 +27,7 @@ export function PetManager({ pets, saved, onAdd, onRemove, onPet, onThrow, onTos
   }
 
   return (
-    <div className="window__body pet-manager">
+    <DesktopScrollArea className="window__body pet-manager">
       <form className="pet-manager__form" onSubmit={addPet}>
         <label className="pet-manager__field">
           Animal
@@ -62,10 +63,10 @@ export function PetManager({ pets, saved, onAdd, onRemove, onPet, onThrow, onTos
             <button className="btn" type="button" onClick={() => onToss(selected.id)}>Toss pet</button>
             <button className="btn pet-manager__remove" type="button" onClick={() => onRemove(selected.id)}>Remove pet</button>
           </div>
-          <p className="pet-manager__hint">Tap a pet to pet it. Drag and release to toss it.</p>
+          <p className="pet-manager__hint">Tap a pet to pet it. Drag and release to toss it. Drag balls and treats to move them.</p>
         </div>
       )}
       {!saved && <p role="alert">Browser storage is unavailable. Pets will only stay for this visit.</p>}
-    </div>
+    </DesktopScrollArea>
   );
 }

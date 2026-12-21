@@ -81,7 +81,27 @@
   position: absolute;
   top: 0;
   left: 0;
-  z-index: 1;
+  width: 20px;
+  height: 20px;
+  pointer-events: auto;
+  touch-action: none;
+  user-select: none;
+}
+
+.pet-yard__toy:not([data-state]) {
+  visibility: hidden;
+}
+
+.pet-yard__toy[data-state="held"], .pet-yard__toy:focus-visible {
+  z-index: 2;
+}
+
+.pet-yard__toy::after {
+  content: "";
+  position: absolute;
+  bottom: 0;
+  left: 50%;
+  translate: -50% 0;
   width: calc(5 * var(--desktop-pixel));
   height: calc(5 * var(--desktop-pixel));
   border: var(--desktop-pixel) solid #36203c;
@@ -89,7 +109,7 @@
   clip-path: polygon(20% 0, 80% 0, 80% 20%, 100% 20%, 100% 80%, 80% 80%, 80% 100%, 20% 100%, 20% 80%, 0 80%, 0 20%, 20% 20%);
 }
 
-.pet-yard__toy[data-toy="treat"] {
+.pet-yard__toy[data-toy="treat"]::after {
   width: calc(6 * var(--desktop-pixel));
   height: calc(4 * var(--desktop-pixel));
   background: #eab97c;

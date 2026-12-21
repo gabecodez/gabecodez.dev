@@ -5,6 +5,7 @@ import { AccessibilityDialog } from "./AccessibilityDialog";
 import { Calculator } from "./Calculator";
 import { Calendar } from "./Calendar";
 import { useDesktopPets } from "./desktopPets";
+import { DesktopScrollArea } from "./DesktopScrollArea";
 import { desktopStorage } from "./desktopStorage";
 import { DesktopArrangement, type DesktopItem } from "./DesktopArrangement";
 import { DesktopWindow, type WindowArrangement } from "./DesktopWindow";
@@ -412,28 +413,30 @@ function DesktopSession({ children, settings, focusOnMount, onReset, switchView 
             Start
           </button>
           <nav className="start-menu" id="start-menu" aria-label="Start menu" hidden={!menuOpen}>
-            <div className="start-menu__title"><StartIcon />gabecodez.dev</div>
-            {appIds.map((id) => (
-              <button className="start-menu__app" id={`start-${id}`} key={id} type="button" onClick={() => openApp(id)}>
-                <AppIcon id={id} />
-                {apps[id].name}
+            <DesktopScrollArea className="start-menu__content">
+              <div className="start-menu__title"><StartIcon />gabecodez.dev</div>
+              {appIds.map((id) => (
+                <button className="start-menu__app" id={`start-${id}`} key={id} type="button" onClick={() => openApp(id)}>
+                  <AppIcon id={id} />
+                  {apps[id].name}
+                </button>
+              ))}
+              <label className="start-menu__wallpaper">
+                Wallpaper
+                <select value={wallpaper} onChange={(event) => selectWallpaper(event.target.value)}>
+                  {wallpapers.map((option) => <option key={option}>{option}</option>)}
+                </select>
+              </label>
+              <button className="start-menu__app start-menu__reset" type="button" aria-haspopup="dialog"
+                onClick={() => showSettings("desktop-start")}>
+                <AccessibilityIcon aria-hidden="true" />
+                Accessibility settings
               </button>
-            ))}
-            <label className="start-menu__wallpaper">
-              Wallpaper
-              <select value={wallpaper} onChange={(event) => selectWallpaper(event.target.value)}>
-                {wallpapers.map((option) => <option key={option}>{option}</option>)}
-              </select>
-            </label>
-            <button className="start-menu__app start-menu__reset" type="button" aria-haspopup="dialog"
-              onClick={() => showSettings("desktop-start")}>
-              <AccessibilityIcon aria-hidden="true" />
-              Accessibility settings
-            </button>
-            <button className="start-menu__app start-menu__reset" type="button" aria-haspopup="dialog" onClick={requestReset}>
-              <RotateCcw aria-hidden="true" />
-              Reset desktop…
-            </button>
+              <button className="start-menu__app start-menu__reset" type="button" aria-haspopup="dialog" onClick={requestReset}>
+                <RotateCcw aria-hidden="true" />
+                Reset desktop…
+              </button>
+            </DesktopScrollArea>
           </nav>
         </div>
 

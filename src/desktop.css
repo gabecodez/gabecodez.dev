@@ -316,17 +316,41 @@
 
 .window__resize {
   position: absolute;
-  right: 0;
-  bottom: 0;
+  z-index: 3;
+  touch-action: none;
+  user-select: none;
+}
+
+.window__resize[data-resize-edge="n"], .window__resize[data-resize-edge="s"] {
+  inset-inline: 13px;
+  height: 6px;
+}
+
+.window__resize[data-resize-edge="w"], .window__resize[data-resize-edge="e"] {
+  inset-block: 13px;
+  width: 6px;
+}
+
+.window__resize[data-resize-edge^="n"] { top: -2px; }
+.window__resize[data-resize-edge^="s"] { bottom: -2px; }
+.window__resize[data-resize-edge$="w"] { left: -2px; }
+.window__resize[data-resize-edge$="e"] { right: -2px; }
+
+.window__resize[data-resize-edge="nw"], .window__resize[data-resize-edge="ne"],
+.window__resize[data-resize-edge="sw"], .window__resize[data-resize-edge="se"] {
   width: 16px;
   height: 16px;
-  touch-action: none;
+}
+
+.window__resize[data-resize-edge="se"]::after {
+  content: "";
+  position: absolute;
+  inset: 0 2px 2px 0;
   background: repeating-linear-gradient(135deg, var(--vox-silver) 0 2px, var(--vox-lo) 2px 3px, var(--vox-hi) 3px 4px);
   clip-path: polygon(100% 0, 100% 100%, 0 100%);
 }
 
-.window__resize:focus-visible {
-  outline: 0;
+.window__resize:focus-visible::after {
   background: var(--vox-title);
 }
 
@@ -448,14 +472,16 @@
   left: 0;
   width: min(238px, calc(100vw - 16px));
   max-height: calc(100dvh - 64px);
-  overflow: auto;
-  padding: 3px;
+  display: flex;
+  overflow: hidden;
   border: 2px solid;
   border-color: var(--vox-hi) var(--vox-dk) var(--vox-dk) var(--vox-hi);
   background: var(--vox-silver);
   box-shadow: 4px 4px 0 #180f2b66;
   font: 700 12px/1.2 var(--vox-font);
 }
+
+.start-menu__content { padding: 3px; }
 
 .start-menu__title {
   display: flex;
@@ -518,7 +544,8 @@
 .desktop-dialog {
   width: min(100%, 380px);
   max-height: 100%;
-  overflow: auto;
+  display: flex;
+  overflow: hidden;
   border: 2px solid;
   border-color: var(--vox-hi) var(--vox-dk) var(--vox-dk) var(--vox-hi);
   background: var(--vox-silver);
@@ -689,6 +716,8 @@
   padding: 7px;
 }
 
+.notes__editor { flex: 1; }
+
 .notes textarea {
   flex: 1;
   min-width: 0;
@@ -798,31 +827,48 @@
 }
 
 
-/* Use the same contrast and track colors with both scrollbar styling APIs. */
-.window__body, .start-menu, .notes textarea {
-  scrollbar-color: var(--vox-lo) #ebe6dc;
-  scrollbar-width: thin;
+.desktop-scroll-area, .notes__editor {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  min-height: 0;
+  min-width: 0;
 }
 
-@supports not (scrollbar-color: auto) {
-  :is(.window__body, .start-menu, .notes textarea)::-webkit-scrollbar {
-    width: 10px;
-    height: 10px;
-  }
-
-  :is(.window__body, .start-menu, .notes textarea)::-webkit-scrollbar-track {
-    background: #ebe6dc;
-  }
-
-  :is(.window__body, .start-menu, .notes textarea)::-webkit-scrollbar-thumb {
-    border: 1px solid;
-    border-color: var(--vox-hi) var(--vox-dk) var(--vox-dk) var(--vox-hi);
-    background: var(--vox-lo);
-  }
+.desktop-scroll-area {
+  flex: 1;
 }
 
-@media (forced-colors: active) {
-  .window__body, .start-menu, .notes textarea {
-    scrollbar-color: auto;
-  }
+.desktop-scroll-viewport {
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+
+.desktop .desktop-scroll-viewport {
+  scrollbar-width: none;
+}
+
+.desktop .desktop-scroll-viewport::-webkit-scrollbar {
+  display: none;
+}
+
+.desktop-scrollbar {
+  position: relative;
+  width: 15px;
+  margin-right: 3px;
+  touch-action: none;
+  background: #ebe6dc;
+  border-left: 1px solid var(--vox-lo);
+}
+
+.desktop-scrollbar__thumb {
+  position: absolute;
+  inset-inline: 0;
+  border: 2px solid;
+  border-color: var(--vox-hi) var(--vox-dk) var(--vox-dk) var(--vox-hi);
+  background: var(--vox-silver-alt);
+}
+
+.portfolio-reader__content .desktop-scrollbar {
+  display: none;
 }
