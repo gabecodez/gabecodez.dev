@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
-import { Accessibility as AccessibilityIcon, Calculator as CalculatorIcon, CalendarDays, Gamepad2, Monitor, NotebookPen, PawPrint, RotateCcw, Terminal as TerminalIcon } from "lucide-react";
+import { Accessibility as AccessibilityIcon, Calculator as CalculatorIcon, CalendarDays, Gamepad2, Monitor, NotebookPen, PawPrint, RotateCcw, Terminal as TerminalIcon, Trash2 } from "lucide-react";
 import logo from "../logo.svg";
 import { AccessibilityDialog } from "./AccessibilityDialog";
 import { Calculator } from "./Calculator";
@@ -33,6 +33,7 @@ const apps = {
   pets: { name: "Desktop Pets", title: "Desktop Pets", position: { x: 215, y: 70 } },
   terminal: { name: "Terminal", title: "Terminal", position: { x: 36, y: 28 } },
   arcade: { name: "Signal Catch", title: "Signal Catch", position: { x: 132, y: 4 } },
+  trash: { name: "Trash", title: "Trash", position: { x: 180, y: 52 } },
 };
 type AppId = keyof typeof apps;
 const appIds = Object.keys(apps) as AppId[];
@@ -43,7 +44,7 @@ function AppIcon({ id }: { id: AppId }) {
   }
   const Icon = {
     calculator: CalculatorIcon, notes: NotebookPen, calendar: CalendarDays,
-    pets: PawPrint, terminal: TerminalIcon, arcade: Gamepad2,
+    pets: PawPrint, terminal: TerminalIcon, arcade: Gamepad2, trash: Trash2,
   }[id];
   return <Icon aria-hidden="true" />;
 }
@@ -148,8 +149,14 @@ function DesktopSession({ children, settings, focusOnMount, onReset, switchView 
   const petYard = useRef<PetYardHandle>(null);
   const selection = useDesktopSelection();
   const layout = useDesktopLayout(appIds);
+  const shortcutIds = appIds.filter((id) => !layout.trashed.includes(id));
   const taskIds = layout.tasks.filter((id) => order.includes(id));
-  const shortcutDrag = useReorderDrag(layout.locateCell, layout.moveShortcut);
+  const shortcutDrag = useReorderDrag((x, y) =>
+    document.elementFromPoint(x, y)?.closest("#trash-shortcut") ? "trash" as const : layout.locateCell(x, y),
+  (id: AppId, target) => {
+    if (target === "trash") trashShortcut(id);
+    else layout.moveShortcut(id, target);
+  });
   const taskDrag = useReorderDrag((x, y) => {
     const item = document.elementFromPoint(x, y)?.closest<HTMLButtonElement>(".taskbar__app");
     return taskIds.find((id) => item?.id === id + "-task") ?? null;
@@ -284,11 +291,24 @@ function DesktopSession({ children, settings, focusOnMount, onReset, switchView 
     ...order.filter((id) => !layout.compact && !showDesktop && !minimized.includes(id)).map((id) => ({
       id, name: apps[id].name, kind: "window" as const,
     })),
-    ...appIds.map((id) => ({ id, name: apps[id].name, kind: "shortcut" as const })),
+    ...shortcutIds.map((id) => ({ id, name: apps[id].name, kind: "shortcut" as const })),
     ...taskIds.map((id) => ({ id, name: apps[id].name, kind: "taskbar" as const })),
   ];
 
+  function trashShortcut(id: AppId) {
+    if (id === "trash") return;
+    const focused = document.activeElement?.id === `${id}-shortcut`;
+    if (focused) focusTarget.current = "trash-shortcut";
+    selection.clear();
+    layout.trashShortcut(id);
+  }
+
   function moveShortcutWithKeys(event: ReactKeyboardEvent<HTMLButtonElement>, id: AppId) {
+    if (event.key === "Delete" && id !== "trash") {
+      event.preventDefault();
+      trashShortcut(id);
+      return;
+    }
     if (!event.altKey) return;
     const steps: Record<string, [number, number]> = {
       ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1],
@@ -316,6 +336,22 @@ function DesktopSession({ children, settings, focusOnMount, onReset, switchView 
       if (appIds.includes(id as AppId)) openApp(id as AppId);
     }} />,
     arcade: <SignalCatch foreground={active === "arcade" && !menuOpen && !dialog} motion={settings.motion} />,
+    trash: <DesktopScrollArea className="window__body trash">
+      <p>Drag a desktop shortcut onto the Trash icon or press Delete while the shortcut is focused.</p>
+      {layout.trashed.length === 0 ? <p>Trash is empty.</p> : (
+        <ul aria-label="Trashed shortcuts">
+          {layout.trashed.map((id) => (
+            <li key={id}>
+              <span>{apps[id].name}</span>
+              <button className="btn" type="button" aria-label={`Restore ${apps[id].name}`} onClick={() => {
+                focusTarget.current = "trash-window";
+                layout.restoreShortcut(id);
+              }}>Restore</button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </DesktopScrollArea>,
     pets: <PetManager
       pets={desktopPets.pets}
       saved={desktopPets.saved}
@@ -369,22 +405,23 @@ function DesktopSession({ children, settings, focusOnMount, onReset, switchView 
         />}
         {selection.area && <div className="desktop__selection" style={selection.area} aria-hidden="true" />}
         <nav ref={layout.shortcutRef} className="desktop__shortcuts" aria-label="Desktop shortcuts">
-          {shortcutDrag.drag?.target && (
+          {shortcutDrag.drag?.target && shortcutDrag.drag.target !== "trash" && (
             <div
               className="shortcut__drop"
               aria-hidden="true"
               style={{ gridColumn: shortcutDrag.drag.target.column + 1, gridRow: shortcutDrag.drag.target.row + 1 }}
             />
           )}
-          {appIds.map((id) => (
+          {shortcutIds.map((id) => (
             <button
               key={id}
               id={`${id}-shortcut`}
               className="shortcut"
               data-selected={selection.selected.includes(id + "-shortcut")}
               data-dragging={shortcutDrag.drag?.id === id}
+              data-trash-target={id === "trash" && shortcutDrag.drag?.id !== "trash" && shortcutDrag.drag?.target === "trash"}
               style={{ gridColumn: layout.cells[id].column + 1, gridRow: layout.cells[id].row + 1 }}
-              aria-keyshortcuts="Alt+ArrowLeft Alt+ArrowRight Alt+ArrowUp Alt+ArrowDown"
+              aria-keyshortcuts={`Alt+ArrowLeft Alt+ArrowRight Alt+ArrowUp Alt+ArrowDown${id === "trash" ? "" : " Delete"}`}
               type="button"
               onKeyDown={(event) => moveShortcutWithKeys(event, id)}
               {...shortcutDrag.bind(id)}

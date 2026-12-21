@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef } from "react";
 import sprite from "../assets/pointing-hand.png";
 import clickSprite from "../assets/hand-click.png";
+import waveSprite from "../assets/hand-idle-wave.png";
 import transitionSprite from "../assets/hand-transitions.png";
 import typingSprite from "../assets/typing-hands.png";
 import { desktopDragThreshold } from "./useDesktopSelection";
@@ -9,23 +10,26 @@ const frameWidth = 28;
 const frameHeight = 31;
 const transitionSteps = 8;
 const tiltCenter = 4;
-const tiltAngle = .05;
+const transitionTilts = 5;
 const keyDepths = 6;
-const tip = { x: 13, y: 1 };
+const tip = { x: 9, y: 2 };
 const grip = { x: 13, y: 11 };
 const center = { x: 11, y: 11 };
 const handFrames = {
-  rest: 0, idle: 1, ready: 2, tap: 3, grab: 4, "grab-ready": 5,
-  grasping: 6,
+  rest: 0, ready: 1, tap: 2, grab: 3, "grab-ready": 4, grasping: 5,
 } as const;
 // The animated fingertip lifts above the hit point, then lands back on it.
 const clickHotspots = ([
-  [12, 1], [12, 2], [12, 4], [11, 4], [10, 4], [9, 4], [10, 4],
-  [11, 4], [11, 4], [11, 4], [11, 4], [11, 3], [11, 4],
-] as const).map(([x, y]) => ({ x: Math.round(x * 1.10), y: Math.round(y * 1.10) }));
-const clickTravel = 176;
+  [9, 2], [9, 4], [9, 6], [9, 6], [9, 5], [9, 5], [9, 4],
+  [9, 4], [9, 4], [9, 4], [9, 5], [9, 5], [9, 5],
+] as const).map(([x, y]) => ({ x, y }));
+const clickTravel = 138;
 const clickHold = 34;
 const clickReturn = 152;
+const waveSteps = 28;
+const waveDuration = 1080;
+const waveDelay = 1600;
+const waveInterval = 4300;
 type HandPose = keyof typeof handFrames;
 type SymbolPose = "blocked" | "text" | "resize" | "loading";
 type CursorPose = HandPose | SymbolPose;
@@ -175,10 +179,12 @@ export function HandCursor({ pixelSize, motion }: { pixelSize: number; motion: b
     const typingContext = typingCtx;
     const image = new Image();
     const clickImage = new Image();
+    const waveImage = new Image();
     const transitionImage = new Image();
     const typingImage = new Image();
     image.src = sprite;
     clickImage.src = clickSprite;
+    waveImage.src = waveSprite;
     transitionImage.src = transitionSprite;
     typingImage.src = typingSprite;
     const compact = matchMedia("(max-width: 720px)");
@@ -191,11 +197,15 @@ export function HandCursor({ pixelSize, motion }: { pixelSize: number; motion: b
     let keystroke: Typing | undefined;
     let lastTypingKey = "";
     let lastClickFrame = -1;
+    let lastWaveFrame = -1;
     let resizePressedAt = -Infinity;
     let lean = 0;
     let swing = 0;
     let impulse = 0;
     let lastMove = 0;
+    let lastActivity = 0;
+    let clickableTarget: Element | null = null;
+    let clickableSince = 0;
     let ready = image.complete && image.naturalWidth > 0;
 
     function drawHand(pose: HandPose, tilt: number, y = 0) {
@@ -209,14 +219,18 @@ export function HandCursor({ pixelSize, motion }: { pixelSize: number; motion: b
       cursor.hidden = false;
     }
 
+    function drawGesture(image: HTMLImageElement, frame: number) {
+      const columns = image.naturalWidth / frameWidth;
+      const x = frame % columns * frameWidth;
+      const y = Math.floor(frame / columns) * frameHeight;
+      context.clearRect(0, 0, frameWidth, frameHeight);
+      context.drawImage(image, x, y, frameWidth, frameHeight, 0, 0, frameWidth, frameHeight);
+    }
+
     function drawClick(point: PointerPosition, frame: number) {
       if (frame !== lastClickFrame) {
-        const columns = clickImage.naturalWidth / frameWidth;
-        const x = frame % columns * frameWidth;
-        const y = Math.floor(frame / columns) * frameHeight;
-        context.clearRect(0, 0, frameWidth, frameHeight);
-        context.drawImage(clickImage, x, y, frameWidth, frameHeight, 0, 0, frameWidth, frameHeight);
-        cursor.dataset.pose = frame < 3 ? "click-lift" : frame < 9 ? "click-turn" : "click-press";
+        drawGesture(clickImage, frame);
+        cursor.dataset.pose = frame < 4 ? "click-lift" : "click-press";
         lastClickFrame = frame;
       }
       positionCursor(point, clickHotspots[frame]!);
@@ -230,17 +244,12 @@ export function HandCursor({ pixelSize, motion }: { pixelSize: number; motion: b
         return hotspotFor(pose);
       }
 
-      const cell = atlasCell(handFrames[from], handFrames[to], key);
+      const bank = Math.round(tilt * (transitionTilts - 1) / (tiltCenter * 2));
+      const cell = atlasCell(handFrames[from], handFrames[to], key) * transitionTilts + bank;
       const columns = transitionImage.naturalWidth / frameWidth;
       const hotspot = interpolateHotspot(hotspotFor(from), hotspotFor(to), key / transitionSteps);
-      // Keep the current sway during the articulated frames. This transform
-      // happens on the logical canvas, before the pixel-art upscaling.
-      context.save();
-      context.translate(hotspot.x, hotspot.y + y);
-      context.rotate((tilt - tiltCenter) * tiltAngle);
       context.drawImage(transitionImage, cell % columns * frameWidth, Math.floor(cell / columns) * frameHeight,
-        frameWidth, frameHeight, -hotspot.x, -hotspot.y, frameWidth, frameHeight);
-      context.restore();
+        frameWidth, frameHeight, 0, y, frameWidth, frameHeight);
       return hotspot;
     }
 
@@ -332,11 +341,12 @@ export function HandCursor({ pixelSize, motion }: { pixelSize: number; motion: b
       } else {
         typingCanvas.hidden = true;
       }
-      if (!pointer || !target || !root.contains(target)) {
+      if (!typingCanvas.hidden || !pointer || !target || !root.contains(target)) {
         cursor.hidden = true;
         goal = undefined;
         transition = undefined;
         lastClickFrame = -1;
+        lastWaveFrame = -1;
         if (keystroke) schedule();
         return;
       }
@@ -351,7 +361,13 @@ export function HandCursor({ pixelSize, motion }: { pixelSize: number; motion: b
       const axis = (heldHandle?.pose === "resize" ? heldHandle.axis : undefined) ??
         (target.closest<HTMLElement>(resizeHandle)?.dataset.resizeAxis as ResizeAxis | undefined) ?? "diagonal";
       const overText = !dragging && Boolean(target.closest(textInput));
-      const interactive = Boolean(target.closest(clickable));
+      const action = target.closest(clickable);
+      if (action !== clickableTarget) {
+        clickableTarget = action;
+        clickableSince = now;
+      }
+      const interactive = Boolean(action);
+      const hoverAge = now - clickableSince;
       const canGrab = Boolean(target.closest(grabHandle)) ||
         (!compact.matches && Boolean(target.closest(movableTitle)));
 
@@ -368,10 +384,27 @@ export function HandCursor({ pixelSize, motion }: { pixelSize: number; motion: b
         pose = "grab-ready";
       } else if (holding) {
         pose = "tap";
-      } else if (motionEnabled.current) {
-        const cycle = interactive ? 920 : 2500;
-        if (now % cycle > cycle * 0.74 && now % cycle < cycle * 0.91) pose = interactive ? "tap" : "idle";
+      } else if (motion && !press && interactive &&
+          ((hoverAge >= 70 && hoverAge < 190) || (hoverAge >= 290 && hoverAge < 410))) {
+        pose = "tap";
       }
+      const idle = now - lastActivity - waveDelay;
+      const wavePhase = idle % waveInterval;
+      if (motion && !press && !holding && (pose === "rest" || pose === "ready") && waveImage.naturalWidth &&
+          idle >= 0 && wavePhase < waveDuration) {
+        const frame = Math.round(wavePhase / waveDuration * waveSteps);
+        if (frame !== lastWaveFrame) {
+          drawGesture(waveImage, frame);
+          cursor.dataset.pose = "idle";
+          lastWaveFrame = frame;
+        }
+        goal = undefined;
+        transition = undefined;
+        positionCursor(pointer, tip);
+        schedule();
+        return;
+      }
+      lastWaveFrame = -1;
       if (press && motion) {
         if (dragging) press.kind = "grab";
         if (press.kind === "grab") {
@@ -406,7 +439,7 @@ export function HandCursor({ pixelSize, motion }: { pixelSize: number; motion: b
       const frame = pose === "resize" ? stretch : tilt;
       const poseChanged = pose !== goal?.pose || (pose === "resize" && axis !== goal.axis);
       if (poseChanged && goal && motion) {
-        const duration = press ? 72 : 164;
+        const duration = press ? 72 : pose === "tap" || goal.pose === "tap" ? 104 : 164;
         let from = goal;
         let start = now - 12;
         if (transition?.from) {
@@ -455,6 +488,7 @@ export function HandCursor({ pixelSize, motion }: { pixelSize: number; motion: b
       pointer = null;
       heldHandle = null;
       press = null;
+      clickableTarget = null;
       resizePressedAt = -Infinity;
       lean = 0;
       swing = 0;
@@ -463,6 +497,7 @@ export function HandCursor({ pixelSize, motion }: { pixelSize: number; motion: b
       animation = 0;
       cursor.hidden = true;
       lastClickFrame = -1;
+      lastWaveFrame = -1;
       goal = undefined;
       transition = undefined;
       if (keystroke) schedule();
@@ -501,6 +536,9 @@ export function HandCursor({ pixelSize, motion }: { pixelSize: number; motion: b
       }
       // Firefox can report a stale button mask on a retargeted pointerover after release.
       const buttons = event.type === "pointerover" ? pointer?.buttons ?? event.buttons : event.buttons;
+      if (!pointer || pointer.x !== event.clientX || pointer.y !== event.clientY || pointer.buttons !== buttons) {
+        lastActivity = event.timeStamp;
+      }
       if (event.type === "pointerdown" && event.isPrimary && event.button === 0 && event.target instanceof Element) {
         const target = event.target;
         const edge = target.closest<HTMLElement>(resizeHandle);
@@ -528,7 +566,7 @@ export function HandCursor({ pixelSize, motion }: { pixelSize: number; motion: b
         const dx = event.clientX - pointer.x;
         const dy = event.clientY - pointer.y;
         const elapsed = Math.max(8, event.timeStamp - lastMove);
-        impulse = Math.max(-2.4, Math.min(2.4, (dx + dy * 0.26) * 2.2 / elapsed));
+        impulse = Math.max(-2.4, Math.min(2.4, (dx + dy * 0.3) * 3.25 / elapsed));
         lastMove = event.timeStamp;
       }
       pointer = { x: event.clientX, y: event.clientY, buttons };
@@ -555,6 +593,7 @@ export function HandCursor({ pixelSize, motion }: { pixelSize: number; motion: b
     typingCanvas.style.height = cursor.style.height;
     image.addEventListener("load", onImageLoad);
     clickImage.addEventListener("load", schedule);
+    waveImage.addEventListener("load", schedule);
     transitionImage.addEventListener("load", schedule);
     typingImage.addEventListener("load", schedule);
     root.addEventListener("pointerover", track);
@@ -575,6 +614,7 @@ export function HandCursor({ pixelSize, motion }: { pixelSize: number; motion: b
       blur();
       image.removeEventListener("load", onImageLoad);
       clickImage.removeEventListener("load", schedule);
+      waveImage.removeEventListener("load", schedule);
       transitionImage.removeEventListener("load", schedule);
       typingImage.removeEventListener("load", schedule);
       root.removeEventListener("pointerover", track);

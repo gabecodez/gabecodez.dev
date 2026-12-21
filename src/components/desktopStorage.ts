@@ -5,6 +5,7 @@ export const desktopStorage = {
   pets: "gabecodez.desktop.pets",
   shortcuts: "gabecodez.desktop.shortcuts",
   taskbar: "gabecodez.desktop.taskbar",
+  trash: "gabecodez.desktop.trash",
   wallpaper: "gabecodez.desktop.wallpaper",
   windowLayout: "gabecodez.desktop.window-layout",
   windowSession: "gabecodez.desktop.window-session",

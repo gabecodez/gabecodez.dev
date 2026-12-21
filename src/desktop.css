@@ -151,6 +151,15 @@
   background: #c9bbeb;
 }
 
+.shortcut__icon--trash {
+  background: #d0dbd5;
+}
+
+.shortcut[data-trash-target="true"] .shortcut__icon {
+  outline: 2px dashed var(--vox-hi);
+  outline-offset: 3px;
+}
+
 .shortcut__icon img, .shortcut__icon svg {
   width: 26px;
   height: 26px;
@@ -207,6 +216,29 @@
 .window--arcade {
   --app-width: 340px;
   --app-height: 420px;
+}
+
+.window--trash {
+  --app-width: 348px;
+  --app-height: 300px;
+}
+
+.trash {
+  padding: 12px;
+  font: 13px/1.4 var(--vox-font);
+}
+
+.trash > * + * {
+  margin-top: 10px;
+}
+
+.trash li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-block: 5px;
+  border-top: 1px solid var(--vox-lo);
 }
 
 .window[data-maximized="true"] {

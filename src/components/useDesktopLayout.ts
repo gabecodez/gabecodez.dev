@@ -47,6 +47,10 @@ export function useDesktopLayout<Id extends string>(ids: readonly Id[]) {
     const stored = Array.isArray(data) ? data.filter((id): id is Id => ids.includes(id)) : [];
     return [...new Set([...stored, ...ids])];
   });
+  const [trashed, setTrashed] = useState<Id[]>(() => {
+    const data = readLayout(desktopStorage.trash);
+    return Array.isArray(data) ? ids.filter((id) => id !== "trash" && data.includes(id)) : [];
+  });
 
   useLayoutEffect(() => {
     const element = shortcutRef.current;
@@ -71,6 +75,7 @@ export function useDesktopLayout<Id extends string>(ids: readonly Id[]) {
 
   useEffect(() => saveLayout(desktopStorage.shortcuts, saved), [saved]);
   useEffect(() => saveLayout(desktopStorage.taskbar, tasks), [tasks]);
+  useEffect(() => saveLayout(desktopStorage.trash, trashed), [trashed]);
 
   const cells = useMemo(() => {
     const slots = Array.from({ length: grid.columns * grid.rows }, (_, index) => grid.compact
@@ -127,5 +132,14 @@ export function useDesktopLayout<Id extends string>(ids: readonly Id[]) {
     });
   }
 
-  return { cells, shortcutRef, locateCell, moveShortcut, tasks, moveTask, compact: grid.compact };
+  function trashShortcut(id: Id) {
+    if (id !== "trash") setTrashed((current) => current.includes(id) ? current : [...current, id]);
+  }
+
+  function restoreShortcut(id: Id) {
+    setTrashed((current) => current.filter((item) => item !== id));
+  }
+
+  return { cells, shortcutRef, locateCell, moveShortcut, tasks, moveTask, compact: grid.compact,
+    trashed, trashShortcut, restoreShortcut };
 }
