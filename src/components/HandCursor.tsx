@@ -109,7 +109,8 @@ function isHandPose(pose: CursorPose): pose is HandPose {
   return Object.hasOwn(handFrames, pose);
 }
 const scrollHandle = ".desktop-scrollbar";
-const clickable = "a[href], button:not(:disabled), select:not(:disabled), [role='button']:not([aria-disabled='true']), " + scrollHandle;
+const clickable = "a[href], button:not(:disabled), input:not(:disabled), select:not(:disabled), label, summary, " +
+  "[role='button']:not([aria-disabled='true']), " + scrollHandle;
 const disabled = ":disabled, [aria-disabled='true']";
 const textInput = "textarea, input:not([type='button'], [type='submit'], [type='reset'], [type='checkbox'], [type='radio']), [contenteditable]:not([contenteditable='false'])";
 const editable = "textarea:not([readonly]), input:not([readonly]), [contenteditable]:not([contenteditable='false'])";
@@ -390,7 +391,7 @@ export function HandCursor({ pixelSize, motion }: { pixelSize: number; motion: b
       }
       const idle = now - lastActivity - waveDelay;
       const wavePhase = idle % waveInterval;
-      if (motion && !press && !holding && (pose === "rest" || pose === "ready") && waveImage.naturalWidth &&
+      if (motion && !press && !holding && pose === "rest" && waveImage.naturalWidth &&
           idle >= 0 && wavePhase < waveDuration) {
         const frame = Math.round(wavePhase / waveDuration * waveSteps);
         if (frame !== lastWaveFrame) {
