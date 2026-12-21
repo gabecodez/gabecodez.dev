@@ -99,8 +99,9 @@ READY[0, 2] += (.10, -.32, .18)
 TAP = READY.copy()
 TAP[0, 1:] += ((0, .13, .33), (.18, .39, .50))
 POSES = (POINT, IDLE, READY, TAP, FIST, OPEN, .57 * FIST + .43 * OPEN)
+GRAB_YAW = np.pi - .17
 VIEWS = ((-.17, -.04), (-.12, -.04), (-.23, -.07), (-.21, -.06),
-         (-.17, .13), (np.pi - .17, -.02), (np.pi / 2 - .12, .06))
+         (GRAB_YAW, .13), (GRAB_YAW, -.02), (GRAB_YAW, .06))
 
 
 def cursor_surface(from_pose, to_pose, fraction, angle=0):
