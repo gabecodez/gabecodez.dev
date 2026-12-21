@@ -3,6 +3,7 @@ import sprite from "../assets/pointing-hand.png";
 import clickSprite from "../assets/hand-click.png";
 import transitionSprite from "../assets/hand-transitions.png";
 import typingSprite from "../assets/typing-hands.png";
+import { desktopDragThreshold } from "./useDesktopSelection";
 
 const frameWidth = 28;
 const frameHeight = 31;
@@ -34,6 +35,10 @@ type Hotspot = { x: number; y: number };
 type PoseFrame = { pose: CursorPose; frame: number; axis: ResizeAxis };
 type Transition = { from?: PoseFrame; start: number; duration: number };
 type PointerPosition = { x: number; y: number; buttons: number };
+type HeldHandle =
+  | { id: number; pose: "grab" }
+  | { id: number; pose: "resize"; axis: ResizeAxis }
+  | { id: number; pose: "scroll"; x: number; y: number; moved: boolean };
 type KeyTap = { start: number; from: number };
 type Typing = { field: HTMLElement; start: number; time: number; strike: number; left?: KeyTap; right?: KeyTap };
 const typingLinger = 520;
@@ -99,11 +104,12 @@ function hotspotFor(pose: CursorPose) {
 function isHandPose(pose: CursorPose): pose is HandPose {
   return Object.hasOwn(handFrames, pose);
 }
-const clickable = "a[href], button:not(:disabled), select:not(:disabled), [role='button']:not([aria-disabled='true'])";
+const scrollHandle = ".desktop-scrollbar";
+const clickable = "a[href], button:not(:disabled), select:not(:disabled), [role='button']:not([aria-disabled='true']), " + scrollHandle;
 const disabled = ":disabled, [aria-disabled='true']";
 const textInput = "textarea, input:not([type='button'], [type='submit'], [type='reset'], [type='checkbox'], [type='radio']), [contenteditable]:not([contenteditable='false'])";
 const editable = "textarea:not([readonly]), input:not([readonly]), [contenteditable]:not([contenteditable='false'])";
-const reorderHandle = ".shortcut, .taskbar__app, .pet-yard__pet, .pet-yard__toy, .desktop-scrollbar";
+const grabHandle = ".shortcut, .pet-yard__pet, .pet-yard__toy";
 const movableTitle = ".window[data-maximized='false'] .window__title";
 const resizeHandle = ".window__resize";
 
@@ -177,7 +183,7 @@ export function HandCursor({ pixelSize, motion }: { pixelSize: number; motion: b
     typingImage.src = typingSprite;
     const compact = matchMedia("(max-width: 720px)");
     let pointer: PointerPosition | null = null;
-    let heldHandle: { id: number; pose: "grab" | "resize"; axis?: ResizeAxis } | null = null;
+    let heldHandle: HeldHandle | null = null;
     let press: Press | null = null;
     let animation = 0;
     let goal: PoseFrame | undefined;
@@ -246,7 +252,7 @@ export function HandCursor({ pixelSize, motion }: { pixelSize: number; motion: b
 
     function drawEntry(state: PoseFrame, progress: number) {
       if (isHandPose(state.pose)) {
-        return drawBetweenHands("grab", state.pose, progress, state.frame, Math.round(4 * (1 - progress)));
+        return drawBetweenHands("tap", state.pose, progress, state.frame, Math.round(4 * (1 - progress)));
       }
       drawSymbol(context, state.pose, state.axis, progress, state.pose === "resize" ? state.frame : 0);
       return hotspotFor(state.pose);
@@ -337,15 +343,16 @@ export function HandCursor({ pixelSize, motion }: { pixelSize: number; motion: b
 
       const holding = Boolean(pointer.buttons & 1);
       const reordering = holding && root.dataset.reordering === "true";
-      const dragging = holding && (heldHandle?.pose === "grab" || reordering ||
+      const scrolling = heldHandle?.pose === "scroll" && heldHandle.moved;
+      const dragging = holding && (heldHandle?.pose === "grab" || scrolling || reordering ||
         Boolean(root.querySelector(".desktop__selection")));
       const blocked = reordering ? root.dataset.dropBlocked === "true" : !dragging && Boolean(target.closest(disabled));
       const resizing = heldHandle?.pose === "resize" || (!dragging && Boolean(target.closest(resizeHandle)));
-      const axis = heldHandle?.axis ??
+      const axis = (heldHandle?.pose === "resize" ? heldHandle.axis : undefined) ??
         (target.closest<HTMLElement>(resizeHandle)?.dataset.resizeAxis as ResizeAxis | undefined) ?? "diagonal";
       const overText = !dragging && Boolean(target.closest(textInput));
       const interactive = Boolean(target.closest(clickable));
-      const canGrab = Boolean(target.closest(reorderHandle)) ||
+      const canGrab = Boolean(target.closest(grabHandle)) ||
         (!compact.matches && Boolean(target.closest(movableTitle)));
 
       let pose: CursorPose = interactive ? "ready" : "rest";
@@ -500,7 +507,9 @@ export function HandCursor({ pixelSize, motion }: { pixelSize: number; motion: b
         if (edge) {
           heldHandle = { id: event.pointerId, pose: "resize", axis: edge.dataset.resizeAxis as ResizeAxis };
           resizePressedAt = event.timeStamp;
-        } else if (target.closest(reorderHandle) || (!compact.matches && target.closest(movableTitle))) {
+        } else if (target.closest(scrollHandle)) {
+          heldHandle = { id: event.pointerId, pose: "scroll", x: event.clientX, y: event.clientY, moved: false };
+        } else if (target.closest(grabHandle) || (!compact.matches && target.closest(movableTitle))) {
           heldHandle = { id: event.pointerId, pose: "grab" };
         }
         press = motionEnabled.current && !target.closest(resizeHandle + ", " + textInput + ", " + disabled)
@@ -510,6 +519,10 @@ export function HandCursor({ pixelSize, motion }: { pixelSize: number; motion: b
       if ((buttons & 1) === 0) {
         if (heldHandle?.id === event.pointerId) heldHandle = null;
         if (press?.id === event.pointerId && press.released === null) press.released = event.timeStamp;
+      }
+      if (event.type === "pointermove" && heldHandle?.pose === "scroll" &&
+          heldHandle.id === event.pointerId && Math.hypot(event.clientX - heldHandle.x, event.clientY - heldHandle.y) >= desktopDragThreshold) {
+        heldHandle.moved = true;
       }
       if (pointer && event.type === "pointermove") {
         const dx = event.clientX - pointer.x;

@@ -100,7 +100,7 @@ TAP = READY.copy()
 TAP[0, 1:] += ((0, .13, .33), (.18, .39, .50))
 POSES = (POINT, IDLE, READY, TAP, FIST, OPEN, .57 * FIST + .43 * OPEN)
 VIEWS = ((-.17, -.04), (-.12, -.04), (-.23, -.07), (-.21, -.06),
-         (-.34, .12), (-.03, -.02), (-.21, .06))
+         (-.17, .13), (np.pi - .17, -.02), (np.pi / 2 - .12, .06))
 
 
 def cursor_surface(from_pose, to_pose, fraction, angle=0):
@@ -172,9 +172,9 @@ def silver(normal):
     softbox = np.exp(-((across + .22) / .81) ** 2 - ((along + .13) / .56) ** 2)
     glint = np.exp(-((across + .29) / .37) ** 2 - ((along + .16) / .23) ** 2)
     bounce = np.exp(-((rx - .69) / .54) ** 2 - ((ry - .43) / .77) ** 2)
-    brightness = .14 + .52 * softbox + .54 * glint + .29 * bounce
-    low = np.array((44, 48, 60))
-    high = np.array((255, 253, 247))
+    brightness = .18 + .52 * softbox + .54 * glint + .29 * bounce
+    low = np.array((65, 69, 80))
+    high = np.array((255, 254, 251))
     levels = np.rint(np.clip(brightness, 0, 1) * 36) / 36
     return low + (high - low) * levels[..., None]
 
