@@ -1,21 +1,30 @@
 import { useLayoutEffect, useRef } from "react";
 import sprite from "../assets/pointing-hand.png";
+import clickSprite from "../assets/hand-click.png";
 import transitionSprite from "../assets/hand-transitions.png";
 import typingSprite from "../assets/typing-hands.png";
 
-const frameWidth = 25;
-const frameHeight = 28;
+const frameWidth = 28;
+const frameHeight = 31;
 const transitionSteps = 8;
 const tiltCenter = 4;
 const tiltAngle = .05;
 const keyDepths = 6;
-const tip = { x: 3, y: 3 };
-const grip = { x: 9, y: 10 };
-const center = { x: 10, y: 10 };
+const tip = { x: 13, y: 1 };
+const grip = { x: 13, y: 11 };
+const center = { x: 11, y: 11 };
 const handFrames = {
   rest: 0, idle: 1, ready: 2, tap: 3, grab: 4, "grab-ready": 5,
-  pressing: 6, pressed: 7, rebound: 8, grasping: 9,
+  grasping: 6,
 } as const;
+// The animated fingertip lifts above the hit point, then lands back on it.
+const clickHotspots = ([
+  [12, 1], [12, 2], [12, 4], [11, 4], [10, 4], [9, 4], [10, 4],
+  [11, 4], [11, 4], [11, 4], [11, 4], [11, 3], [11, 4],
+] as const).map(([x, y]) => ({ x: Math.round(x * 1.10), y: Math.round(y * 1.10) }));
+const clickTravel = 176;
+const clickHold = 34;
+const clickReturn = 152;
 type HandPose = keyof typeof handFrames;
 type SymbolPose = "blocked" | "text" | "resize" | "loading";
 type CursorPose = HandPose | SymbolPose;
@@ -23,7 +32,7 @@ type ResizeAxis = "horizontal" | "vertical" | "diagonal" | "reverse";
 type Press = { id: number; kind: "click" | "grab"; start: number; released: number | null };
 type Hotspot = { x: number; y: number };
 type PoseFrame = { pose: CursorPose; frame: number; axis: ResizeAxis };
-type Transition = { from: PoseFrame; start: number; duration: number };
+type Transition = { from?: PoseFrame; start: number; duration: number };
 type PointerPosition = { x: number; y: number; buttons: number };
 type KeyTap = { start: number; from: number };
 type Typing = { field: HTMLElement; start: number; time: number; strike: number; left?: KeyTap; right?: KeyTap };
@@ -60,23 +69,22 @@ function typingFrame(typing: Typing, now: number) {
   return left + right * (keyDepths + 1);
 }
 
-function pressPose(press: Press, now: number, resting: HandPose): HandPose {
-  if (press.released === null) {
-    const elapsed = now - press.start;
-    if (press.kind === "grab") return elapsed < 70 ? "grasping" : "grab";
-    return elapsed < 55 ? "pressing" : "pressed";
-  }
+function grabPose(press: Press, now: number, resting: HandPose): HandPose {
+  if (press.released === null) return now - press.start < 70 ? "grasping" : "grab";
 
   const elapsed = now - press.released;
-  if (press.kind === "grab") {
-    if (elapsed < 35) return "grab";
-    if (elapsed < 105) return "grasping";
-    return resting;
-  }
-  if (elapsed < 48) return "pressed";
-  if (elapsed < 102) return "pressing";
-  if (elapsed < 170) return "rebound";
+  if (elapsed < 35) return "grab";
+  if (elapsed < 105) return "grasping";
   return resting;
+}
+
+function clickFrame(press: Press, now: number) {
+  const last = clickHotspots.length - 1;
+  const elapsed = Math.max(0, now - press.start);
+  if (elapsed < clickTravel) return Math.floor(elapsed / clickTravel * last);
+  if (press.released === null) return last;
+  const retreat = Math.max(0, now - Math.max(press.start + clickTravel + clickHold, press.released));
+  return retreat < clickReturn ? last - Math.floor(retreat / clickReturn * last) : null;
 }
 
 function hotspotFor(pose: CursorPose) {
@@ -84,9 +92,6 @@ function hotspotFor(pose: CursorPose) {
     case "grab":
     case "grab-ready":
     case "grasping": return grip;
-    case "pressing": return { x: 4, y: 5 };
-    case "pressed": return { x: 5, y: 7 };
-    case "rebound": return { x: 3, y: 2 };
     default: return isHandPose(pose) ? tip : center;
   }
 }
@@ -102,24 +107,30 @@ const reorderHandle = ".shortcut, .taskbar__app, .pet-yard__pet, .pet-yard__toy,
 const movableTitle = ".window[data-maximized='false'] .window__title";
 const resizeHandle = ".window__resize";
 
-function drawSymbol(context: CanvasRenderingContext2D, pose: SymbolPose, axis: ResizeAxis, extent = 8) {
+function drawSymbol(context: CanvasRenderingContext2D, pose: SymbolPose, axis: ResizeAxis, progress = 1, stretch = 0) {
   const pixels: { x: number; y: number }[] = [];
-  for (let y = -8; y <= 8; y++) {
-    for (let x = -8; x <= 8; x++) {
+  const diagonal = axis === "diagonal" || axis === "reverse";
+  const length = Math.max(1, Math.round((diagonal ? 5 : 6) * progress) + stretch);
+  const head = Math.min(3, length - 1);
+  const beamHeight = Math.round(6 * progress);
+  const beamWidth = Math.max(0, Math.round(9 * progress - 6));
+  const slash = Math.max(0, Math.min(1, (progress - .55) / .45));
+  for (let y = -9; y <= 9; y++) {
+    for (let x = -9; x <= 9; x++) {
       const radius = Math.hypot(x, y);
-      if (radius > extent + 1) continue;
-      const ring = radius >= 5.2 && radius <= 7.1;
-      const slash = radius < 6.7 && Math.abs(x + y) <= 1;
-      const beam = (x === 0 && Math.abs(y) <= 6) || (Math.abs(y) === 6 && Math.abs(x) <= 3);
+      const angle = (Math.atan2(x, -y) + Math.PI * 2) % (Math.PI * 2);
+      const ring = radius >= 5.2 && radius <= 7.1 && angle <= Math.PI * 2 * progress;
+      const stroke = slash > 0 && radius < 6.7 && Math.abs(x + y) <= 1 && x <= -5 + 10 * slash;
+      const beam = (x === 0 && Math.abs(y) <= beamHeight) ||
+        (Math.abs(y) === beamHeight && Math.abs(x) <= beamWidth);
       const dx = axis === "vertical" ? y : x;
       const dy = axis === "vertical" ? x : axis === "reverse" ? -y : y;
-      const arrow = axis === "horizontal" || axis === "vertical"
-        ? (dy === 0 && Math.abs(dx) <= 6) || (Math.abs(dy) === 6 - Math.abs(dx) && Math.abs(dy) <= 3)
-        : (dx === dy && Math.abs(dx) <= 5) ||
-          (Math.abs(dx) === 5 && Math.abs(dx - dy) <= 4 && Math.sign(dx) === Math.sign(dy)) ||
-          (Math.abs(dy) === 5 && Math.abs(dx - dy) <= 4 && Math.sign(dx) === Math.sign(dy));
-      const pointer = x >= 0 && y >= 0 && y <= 8 && x <= Math.min(y, 4);
-      if ((pose === "blocked" && (ring || slash)) || (pose === "text" && beam) ||
+      const arrow = diagonal
+        ? (dx === dy && Math.abs(dx) <= length) ||
+          (Math.max(Math.abs(dx), Math.abs(dy)) === length && Math.abs(dx - dy) <= head && Math.sign(dx) === Math.sign(dy))
+        : (dy === 0 && Math.abs(dx) <= length) || (Math.abs(dy) === length - Math.abs(dx) && Math.abs(dy) <= head);
+      const pointer = x >= 0 && y >= 0 && y <= Math.round(8 * progress) && x <= Math.min(y, 4);
+      if ((pose === "blocked" && (ring || stroke)) || (pose === "text" && beam) ||
           (pose === "resize" && arrow) || (pose === "loading" && pointer)) {
         pixels.push({ x: x + center.x, y: y + center.y });
       }
@@ -157,9 +168,11 @@ export function HandCursor({ pixelSize, motion }: { pixelSize: number; motion: b
     context.imageSmoothingEnabled = false;
     const typingContext = typingCtx;
     const image = new Image();
+    const clickImage = new Image();
     const transitionImage = new Image();
     const typingImage = new Image();
     image.src = sprite;
+    clickImage.src = clickSprite;
     transitionImage.src = transitionSprite;
     typingImage.src = typingSprite;
     const compact = matchMedia("(max-width: 720px)");
@@ -171,6 +184,8 @@ export function HandCursor({ pixelSize, motion }: { pixelSize: number; motion: b
     let transition: Transition | undefined;
     let keystroke: Typing | undefined;
     let lastTypingKey = "";
+    let lastClickFrame = -1;
+    let resizePressedAt = -Infinity;
     let lean = 0;
     let swing = 0;
     let impulse = 0;
@@ -180,6 +195,25 @@ export function HandCursor({ pixelSize, motion }: { pixelSize: number; motion: b
     function drawHand(pose: HandPose, tilt: number, y = 0) {
       context.drawImage(image, handFrames[pose] * frameWidth, Math.round(tilt) * frameHeight, frameWidth, frameHeight,
         0, y, frameWidth, frameHeight);
+    }
+
+    function positionCursor(point: PointerPosition, hotspot: Hotspot) {
+      cursor.style.left = `${(Math.round(point.x / pixelSize) - hotspot.x) * pixelSize}px`;
+      cursor.style.top = `${(Math.round(point.y / pixelSize) - hotspot.y) * pixelSize}px`;
+      cursor.hidden = false;
+    }
+
+    function drawClick(point: PointerPosition, frame: number) {
+      if (frame !== lastClickFrame) {
+        const columns = clickImage.naturalWidth / frameWidth;
+        const x = frame % columns * frameWidth;
+        const y = Math.floor(frame / columns) * frameHeight;
+        context.clearRect(0, 0, frameWidth, frameHeight);
+        context.drawImage(clickImage, x, y, frameWidth, frameHeight, 0, 0, frameWidth, frameHeight);
+        cursor.dataset.pose = frame < 3 ? "click-lift" : frame < 9 ? "click-turn" : "click-press";
+        lastClickFrame = frame;
+      }
+      positionCursor(point, clickHotspots[frame]!);
     }
 
     function drawBetweenHands(from: HandPose, to: HandPose, progress: number, tilt: number, y = 0) {
@@ -206,7 +240,7 @@ export function HandCursor({ pixelSize, motion }: { pixelSize: number; motion: b
 
     function drawPose({ pose, axis, frame }: PoseFrame) {
       if (isHandPose(pose)) drawHand(pose, frame);
-      else drawSymbol(context, pose, axis);
+      else drawSymbol(context, pose, axis, 1, pose === "resize" ? frame : 0);
       return hotspotFor(pose);
     }
 
@@ -214,7 +248,7 @@ export function HandCursor({ pixelSize, motion }: { pixelSize: number; motion: b
       if (isHandPose(state.pose)) {
         return drawBetweenHands("grab", state.pose, progress, state.frame, Math.round(4 * (1 - progress)));
       }
-      drawSymbol(context, state.pose, state.axis, Math.round(8 * progress));
+      drawSymbol(context, state.pose, state.axis, progress, state.pose === "resize" ? state.frame : 0);
       return hotspotFor(state.pose);
     }
 
@@ -267,7 +301,7 @@ export function HandCursor({ pixelSize, motion }: { pixelSize: number; motion: b
         const columns = keyDepths + 1;
         const sourceX = frame % columns * frameWidth;
         const sourceY = Math.floor(frame / columns) * frameHeight;
-        const split = 12;
+        const split = frameWidth / 2;
         typingContext.clearRect(0, 0, frameWidth, frameHeight);
         typingContext.drawImage(typingImage, sourceX, sourceY, split, frameHeight, -spread, drop, split, frameHeight);
         typingContext.drawImage(typingImage, sourceX + split, sourceY, frameWidth - split, frameHeight,
@@ -296,6 +330,7 @@ export function HandCursor({ pixelSize, motion }: { pixelSize: number; motion: b
         cursor.hidden = true;
         goal = undefined;
         transition = undefined;
+        lastClickFrame = -1;
         if (keystroke) schedule();
         return;
       }
@@ -330,14 +365,24 @@ export function HandCursor({ pixelSize, motion }: { pixelSize: number; motion: b
         const cycle = interactive ? 920 : 2500;
         if (now % cycle > cycle * 0.74 && now % cycle < cycle * 0.91) pose = interactive ? "tap" : "idle";
       }
-      if (press && motionEnabled.current && isHandPose(pose)) {
-        if (press.released !== null && now - press.released >= 170) {
-          press = null;
+      if (press && motion) {
+        if (dragging) press.kind = "grab";
+        if (press.kind === "grab") {
+          if (press.released !== null && now - press.released >= 105) press = null;
+          else if (isHandPose(pose)) pose = grabPose(press, now, pose);
         } else {
-          if (dragging) press.kind = "grab";
-          pose = pressPose(press, now, pose);
+          const frame = clickFrame(press, now);
+          if (frame === null || !isHandPose(pose)) press = null;
+          else if (clickImage.naturalWidth) {
+            goal = undefined;
+            transition = undefined;
+            drawClick(pointer, frame);
+            schedule();
+            return;
+          }
         }
       }
+      lastClickFrame = -1;
       if (isHandPose(pose) && !ready) pose = "loading";
 
       if (motionEnabled.current) {
@@ -349,12 +394,15 @@ export function HandCursor({ pixelSize, motion }: { pixelSize: number; motion: b
         swing = 0;
       }
       const tilt = isHandPose(pose) ? tiltCenter + Math.max(-tiltCenter, Math.min(tiltCenter, Math.round(lean * 2))) : tiltCenter;
+      const resizePhase = Math.max(0, Math.min(1, (now - resizePressedAt) / 170));
+      const stretch = motion ? Math.round(2 * Math.sin(Math.PI * resizePhase)) : 0;
+      const frame = pose === "resize" ? stretch : tilt;
       const poseChanged = pose !== goal?.pose || (pose === "resize" && axis !== goal.axis);
       if (poseChanged && goal && motion) {
         const duration = press ? 72 : 164;
         let from = goal;
         let start = now - 12;
-        if (transition) {
+        if (transition?.from) {
           const elapsed = Math.min(1, (now - transition.start) / transition.duration);
           if (pose === transition.from.pose && (pose !== "resize" || axis === transition.from.axis)) {
             start = now - (1 - elapsed) * duration;
@@ -363,14 +411,16 @@ export function HandCursor({ pixelSize, motion }: { pixelSize: number; motion: b
           }
         }
         transition = { from, start, duration };
+      } else if (poseChanged && motion && !isHandPose(pose) && pose !== "loading") {
+        transition = { start: now, duration: 105 };
       }
       const wasTransitioning = Boolean(transition);
       if (!motion) transition = undefined;
-      const frameChanged = poseChanged || tilt !== goal?.frame;
+      const frameChanged = poseChanged || frame !== goal?.frame;
       if (frameChanged || !goal) {
         cursor.dataset.pose = pose;
         cursor.dataset.tilt = String(tilt);
-        goal = { pose, frame: tilt, axis };
+        goal = { pose, frame, axis };
       }
 
       let hotspot = hotspotFor(pose);
@@ -381,16 +431,12 @@ export function HandCursor({ pixelSize, motion }: { pixelSize: number; motion: b
           transition = undefined;
           hotspot = drawPose(goal);
         } else {
-          hotspot = drawTransition(transition.from, goal, progress);
+          hotspot = transition.from ? drawTransition(transition.from, goal, progress) : drawEntry(goal, progress);
         }
       } else if (frameChanged || wasTransitioning) {
         hotspot = drawPose(goal);
       }
-      const x = (Math.round(pointer.x / pixelSize) - hotspot.x) * pixelSize;
-      const y = (Math.round(pointer.y / pixelSize) - hotspot.y) * pixelSize;
-      cursor.style.left = `${x}px`;
-      cursor.style.top = `${y}px`;
-      cursor.hidden = false;
+      positionCursor(pointer, hotspot);
       if (motionEnabled.current) schedule();
     }
 
@@ -402,12 +448,14 @@ export function HandCursor({ pixelSize, motion }: { pixelSize: number; motion: b
       pointer = null;
       heldHandle = null;
       press = null;
+      resizePressedAt = -Infinity;
       lean = 0;
       swing = 0;
       impulse = 0;
       cancelAnimationFrame(animation);
       animation = 0;
       cursor.hidden = true;
+      lastClickFrame = -1;
       goal = undefined;
       transition = undefined;
       if (keystroke) schedule();
@@ -451,6 +499,7 @@ export function HandCursor({ pixelSize, motion }: { pixelSize: number; motion: b
         const edge = target.closest<HTMLElement>(resizeHandle);
         if (edge) {
           heldHandle = { id: event.pointerId, pose: "resize", axis: edge.dataset.resizeAxis as ResizeAxis };
+          resizePressedAt = event.timeStamp;
         } else if (target.closest(reorderHandle) || (!compact.matches && target.closest(movableTitle))) {
           heldHandle = { id: event.pointerId, pose: "grab" };
         }
@@ -492,6 +541,7 @@ export function HandCursor({ pixelSize, motion }: { pixelSize: number; motion: b
     typingCanvas.style.width = cursor.style.width;
     typingCanvas.style.height = cursor.style.height;
     image.addEventListener("load", onImageLoad);
+    clickImage.addEventListener("load", schedule);
     transitionImage.addEventListener("load", schedule);
     typingImage.addEventListener("load", schedule);
     root.addEventListener("pointerover", track);
@@ -511,6 +561,7 @@ export function HandCursor({ pixelSize, motion }: { pixelSize: number; motion: b
       dropState.disconnect();
       blur();
       image.removeEventListener("load", onImageLoad);
+      clickImage.removeEventListener("load", schedule);
       transitionImage.removeEventListener("load", schedule);
       typingImage.removeEventListener("load", schedule);
       root.removeEventListener("pointerover", track);
