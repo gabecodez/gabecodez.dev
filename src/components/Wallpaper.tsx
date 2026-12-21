@@ -16,7 +16,7 @@ type WakeSegment = { from: WakePoint; to: WakePoint };
 
 const frameInterval = 1000 / 24;
 const rippleDuration = 1550;
-const wakeDuration = 540;
+const wakeDuration = 460;
 const glassFrames = new WeakMap<HTMLCanvasElement, ImageData>();
 
 function grain(x: number, y: number) {
@@ -163,8 +163,8 @@ export function Wallpaper({ name, pixelSize, animate, transparency }: {
       const dx = to.x - from.x;
       const dy = to.y - from.y;
       const lengthSquared = dx * dx + dy * dy;
-      const feather = 17 / pixelSize;
-      const reach = (38 + 17) / pixelSize;
+      const feather = 13 / pixelSize;
+      const reach = 32 / pixelSize + feather;
       const left = Math.max(0, Math.floor(Math.min(from.x, to.x) - reach));
       const top = Math.max(0, Math.floor(Math.min(from.y, to.y) - reach));
       const right = Math.min(width, Math.ceil(Math.max(from.x, to.x) + reach));
@@ -177,9 +177,9 @@ export function Wallpaper({ name, pixelSize, animate, transparency }: {
           const age = Math.max(0, (now - from.time - fraction * (to.time - from.time)) / wakeDuration);
           if (age >= 1) continue;
           const distance = Math.hypot(x - from.x - dx * fraction, y - from.y - dy * fraction);
-          const band = (distance - (5 + 33 * age) / pixelSize) / feather;
+          const band = (distance - (5 + 27 * age) / pixelSize) / feather;
           if (Math.abs(band) >= 1) continue;
-          const shade = Math.sin(band * Math.PI) * 0.66 * (1 - age);
+          const shade = Math.sin(band * Math.PI) * 0.31 * (1 - age);
           const index = y * width + x;
           // Keep overlapping segments from brightening the joins in the wake.
           if (Math.abs(shade) > Math.abs(wakeShade[index]!)) wakeShade[index] = shade;

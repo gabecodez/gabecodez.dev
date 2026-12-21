@@ -30,6 +30,7 @@ type Gesture = {
 
 export type WindowArrangement = {
   adjust: (dx: number, dy: number, resize: boolean) => string;
+  revealIfNeeded: () => boolean;
 };
 
 type DesktopWindowProps = {
@@ -69,6 +70,8 @@ export function DesktopWindow({
   const [maximized, setMaximized] = useState(false);
   const [moving, setMoving] = useState(false);
   const ref = useRef<HTMLElement>(null);
+  const titleRef = useRef<HTMLSpanElement>(null);
+  const positioned = useRef(false);
   const gesture = useRef<Gesture | null>(null);
   const suppressDoubleClick = useRef(false);
 
@@ -78,7 +81,7 @@ export function DesktopWindow({
     if (!element || !area || hidden || maximized) return;
 
     const fit = () => {
-      if (!element.offsetWidth) return;
+      if (positioned.current || !element.offsetWidth) return;
       const maxX = Math.max(0, (area.clientWidth - element.offsetWidth) / 2);
       const maxY = Math.max(0, (area.clientHeight - element.offsetHeight) / 2);
       setGeometry((current) => {
@@ -100,16 +103,19 @@ export function DesktopWindow({
     if (!area) return;
 
     let { left, top, right, bottom } = bounds;
+    positioned.current = true;
     if (edge) {
-      if (edge.includes("w")) left = clamp(left + dx, area.left, Math.max(area.left, right - 300));
-      if (edge.includes("e")) right = clamp(right + dx, Math.min(area.right, left + 300), area.right);
-      if (edge.includes("n")) top = clamp(top + dy, area.top, Math.max(area.top, bottom - 240));
-      if (edge.includes("s")) bottom = clamp(bottom + dy, Math.min(area.bottom, top + 240), area.bottom);
+      const minWidth = Math.min(area.width, 300);
+      const minHeight = Math.min(area.height, 240);
+      if (edge.includes("w")) left = right - clamp(bounds.width - dx, minWidth, area.width);
+      if (edge.includes("e")) right = left + clamp(bounds.width + dx, minWidth, area.width);
+      if (edge.includes("n")) top = bottom - clamp(bounds.height - dy, minHeight, area.height);
+      if (edge.includes("s")) bottom = top + clamp(bounds.height + dy, minHeight, area.height);
     } else {
-      left = clamp(left + dx, area.left, area.right - bounds.width);
-      top = clamp(top + dy, area.top, area.bottom - bounds.height);
-      right = left + bounds.width;
-      bottom = top + bounds.height;
+      left += dx;
+      right += dx;
+      top += dy;
+      bottom += dy;
     }
     const width = right - left;
     const height = bottom - top;
@@ -135,7 +141,22 @@ export function DesktopWindow({
       : `${title}: ${Math.round(bounds.left)} pixels from the left and ${Math.round(bounds.top)} from the top.`;
   }
 
-  useImperativeHandle(arrangementRef, () => ({ adjust }));
+  function revealIfNeeded() {
+    if (hidden || maximized || matchMedia("(max-width: 720px)").matches) return false;
+    const workspace = ref.current?.closest(".desktop__workspace")?.getBoundingClientRect();
+    const bounds = titleRef.current?.getBoundingClientRect();
+    if (!workspace || !bounds?.width || !bounds.height) return false;
+
+    const width = Math.min(workspace.right, bounds.right) - Math.max(workspace.left, bounds.left);
+    const height = Math.min(workspace.bottom, bounds.bottom) - Math.max(workspace.top, bounds.top);
+    if (width >= Math.min(32, bounds.width) && height >= Math.min(12, bounds.height)) return false;
+
+    positioned.current = true;
+    setGeometry((current) => ({ ...current, x: 0, y: 0 }));
+    return true;
+  }
+
+  useImperativeHandle(arrangementRef, () => ({ adjust, revealIfNeeded }));
 
   function startGesture(event: PointerEvent<HTMLElement>, edge: ResizeEdge | null) {
     const element = ref.current;
@@ -223,6 +244,7 @@ export function DesktopWindow({
       <header className="window__bar">
         <canvas className="window__glass pixel" aria-hidden="true" />
         <span
+          ref={titleRef}
           id={`${id}-title`}
           className="window__title"
           data-moving={moving || undefined}

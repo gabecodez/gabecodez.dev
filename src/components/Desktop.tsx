@@ -154,12 +154,16 @@ function DesktopSession({ children, settings, focusOnMount, onReset, switchView 
   }, layout.moveTask);
   const launcher = useRef<HTMLDivElement>(null);
   const focusTarget = useRef<string | null>(focusOnMount ? "desktop-start" : null);
+  const revealTarget = useRef<AppId | null>(null);
   const settingsTrigger = useRef("desktop-start");
   const windows = useRef(new Map<AppId, WindowArrangement>());
   const active = showDesktop ? undefined : order.findLast((id) => !minimized.includes(id));
   const canShowDesktop = order.some((id) => !minimized.includes(id));
 
   useLayoutEffect(() => {
+    const app = revealTarget.current;
+    revealTarget.current = null;
+    if (app) windows.current.get(app)?.revealIfNeeded();
     const id = focusTarget.current;
     if (!id) return;
     focusTarget.current = null;
@@ -207,6 +211,7 @@ function DesktopSession({ children, settings, focusOnMount, onReset, switchView 
 
   function openApp(id: AppId, focusId?: string) {
     selection.clear();
+    revealTarget.current = id;
     focusTarget.current = focusId ?? (id === "calculator" ? "calculator-keypad" : id === "terminal" ? "terminal-command" : `${id}-window`);
     setMenuOpen(false);
     setShowDesktop(false);
@@ -467,7 +472,10 @@ function DesktopSession({ children, settings, focusOnMount, onReset, switchView 
               aria-controls={`${id}-window`}
               aria-pressed={id === active}
               title={apps[id].name}
-              onClick={() => id === active ? hideApp(id, false) : openApp(id)}
+              onClick={() => {
+                if (id !== active) openApp(id);
+                else if (!windows.current.get(id)?.revealIfNeeded()) hideApp(id, false);
+              }}
             >
               <AppIcon id={id} />
               <span>{apps[id].name}</span>
