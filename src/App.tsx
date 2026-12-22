@@ -1,5 +1,5 @@
 import { DesktopScrollArea } from "./components/DesktopScrollArea";
-import { FileText, GitMerge, ScanBarcode } from "lucide-react";
+import { FileText, GitMerge, GitFork, Mic, ScanBarcode, Users } from "lucide-react";
 import logo from "./logo.svg";
 import langcentralLogo from "./assets/projects/langcentral.svg";
 import sightaiLogo from "./assets/projects/sightai.png";
@@ -12,6 +12,30 @@ import { Desktop } from "./components/Desktop";
 import "./index.css";
 
 const projects = [
+  {
+    href: "https://gabecodez.github.io/canopy-desk/",
+    sourceHref: "https://github.com/gabecodez/canopy-desk",
+    icon: Mic,
+    name: "Canopy Desk",
+    description: "Control a computer by voice. Dictate text or speak numbers to narrow a grid down to the exact spot you want to click.",
+    tags: ["C#", "Offline speech", "Accessibility"],
+  },
+  {
+    href: "https://gabecodez.github.io/wetime/",
+    sourceHref: "https://github.com/gabecodez/wetime",
+    icon: Users,
+    name: "WeTime",
+    description: "See which friends are free right now. Pick an activity and share your availability for 30 minutes to four hours before it expires automatically.",
+    tags: ["Flutter", "Firebase"],
+  },
+  {
+    href: "https://gabecodez.github.io/reuse-or-build/",
+    sourceHref: "https://github.com/gabecodez/reuse-or-build",
+    icon: GitFork,
+    name: "Reuse or Build",
+    description: "A Python CLI that helps coding agents decide how long to search for existing tools and when building from scratch costs less.",
+    tags: ["Python", "CLI", "AI tooling"],
+  },
   {
     href: "https://gabecodez.github.io/langcentral/",
     sourceHref: "https://github.com/gabecodez/langcentral",
