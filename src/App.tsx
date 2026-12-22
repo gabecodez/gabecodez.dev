@@ -1,6 +1,9 @@
 import { DesktopScrollArea } from "./components/DesktopScrollArea";
-import { FileText, GitMerge, GitFork, Mic, ScanBarcode, Users } from "lucide-react";
+import { FileText, GitMerge, ScanBarcode } from "lucide-react";
 import logo from "./logo.svg";
+import canopyLogo from "./assets/projects/canopy-desk.svg";
+import weTimeLogo from "./assets/projects/wetime.png";
+import reuseLogo from "./assets/projects/reuse-or-build.svg";
 import langcentralLogo from "./assets/projects/langcentral.svg";
 import sightaiLogo from "./assets/projects/sightai.png";
 import researchcodeLogo from "./assets/projects/researchcode.svg";
@@ -15,7 +18,7 @@ const projects = [
   {
     href: "https://gabecodez.github.io/canopy-desk/",
     sourceHref: "https://github.com/gabecodez/canopy-desk",
-    icon: Mic,
+    logoSrc: canopyLogo,
     name: "Canopy Desk",
     description: "Control a computer by voice. Dictate text or speak numbers to narrow a grid down to the exact spot you want to click.",
     tags: ["C#", "Offline speech", "Accessibility"],
@@ -23,7 +26,7 @@ const projects = [
   {
     href: "https://gabecodez.github.io/wetime/",
     sourceHref: "https://github.com/gabecodez/wetime",
-    icon: Users,
+    logoSrc: weTimeLogo,
     name: "WeTime",
     description: "See which friends are free right now. Pick an activity and share your availability for 30 minutes to four hours before it expires automatically.",
     tags: ["Flutter", "Firebase"],
@@ -31,7 +34,7 @@ const projects = [
   {
     href: "https://gabecodez.github.io/reuse-or-build/",
     sourceHref: "https://github.com/gabecodez/reuse-or-build",
-    icon: GitFork,
+    logoSrc: reuseLogo,
     name: "Reuse or Build",
     description: "A Python CLI that helps coding agents decide how long to search for existing tools and when building from scratch costs less.",
     tags: ["Python", "CLI", "AI tooling"],
