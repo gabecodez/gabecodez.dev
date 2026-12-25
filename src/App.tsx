@@ -4,9 +4,7 @@ import logo from "./logo.svg";
 import canopyLogo from "./assets/projects/canopy-desk.svg";
 import weTimeLogo from "./assets/projects/wetime.png";
 import reuseLogo from "./assets/projects/reuse-or-build.svg";
-import langcentralLogo from "./assets/projects/langcentral.svg";
 import sightaiLogo from "./assets/projects/sightai.png";
-import researchcodeLogo from "./assets/projects/researchcode.svg";
 import uncomanorLogo from "./assets/projects/uncomanor.svg";
 import { ProjectTile } from "./components/ProjectTile";
 import { PublicationItem } from "./components/PublicationItem";
@@ -18,76 +16,76 @@ const projects = [
   {
     href: "https://gabecodez.github.io/canopy-desk/",
     sourceHref: "https://github.com/gabecodez/canopy-desk",
-    logoSrc: canopyLogo,
+    logo: <img className="project__canopy" src={canopyLogo} alt="" draggable={false} />,
     name: "Canopy Desk",
-    description: "Control a computer by voice. Dictate text or speak numbers to narrow a grid down to the exact spot you want to click.",
-    tags: ["C#", "Offline speech", "Accessibility"],
+    description: "Dictate text and click anywhere on screen using offline voice commands.",
+    tags: ["C#", "Accessibility"],
   },
   {
     href: "https://gabecodez.github.io/wetime/",
     sourceHref: "https://github.com/gabecodez/wetime",
-    logoSrc: weTimeLogo,
+    logo: <img src={weTimeLogo} alt="" draggable={false} />,
     name: "WeTime",
-    description: "See which friends are free right now. Pick an activity and share your availability for 30 minutes to four hours before it expires automatically.",
+    description: "See which friends are free now and share when you’re available for up to four hours.",
     tags: ["Flutter", "Firebase"],
   },
   {
     href: "https://gabecodez.github.io/reuse-or-build/",
     sourceHref: "https://github.com/gabecodez/reuse-or-build",
-    logoSrc: reuseLogo,
+    logo: <img className="project__reuse" src={reuseLogo} alt="" draggable={false} />,
     name: "Reuse or Build",
-    description: "A Python CLI that helps coding agents decide how long to search for existing tools and when building from scratch costs less.",
+    description: "Helps coding agents decide when to reuse a library and when to build from scratch.",
     tags: ["Python", "CLI", "AI tooling"],
   },
   {
     href: "https://gabecodez.github.io/langcentral/",
     sourceHref: "https://github.com/gabecodez/langcentral",
-    logoSrc: langcentralLogo,
+    logo: <span className="project__langcentral">LC</span>,
     name: "LangCentral",
-    description: "Rebuilt a PHP/MySQL learning site as a self-hostable web app with 40 lessons in four languages, interactive quizzes, and a German verb trainer.",
-    tags: ["JavaScript", "Education", "Open source"],
+    description: "Practice four languages with 40 lessons, quizzes, and German verb drills.",
+    tags: ["JavaScript", "Self-hosted"],
   },
   {
     href: "https://github.com/gabecodez/stillpatch",
-    icon: GitMerge,
+    logo: <GitMerge />,
     name: "Stillpatch",
-    description: "An AI coding harness that checks behavior across four Git revisions, then verifies a smaller patch when upstream work has already solved part of the task.",
+    description: "Checks four Git revisions for fixes an AI coding agent can reuse.",
     tags: ["Git", "AI tooling", "Testing"],
   },
   {
     href: "https://sightai.dev",
-    logoSrc: sightaiLogo,
+    logo: <img src={sightaiLogo} alt="" draggable={false} />,
     name: "SightAI",
-    description: "AI-powered image descriptions that help people with visual impairments better understand their surroundings.",
+    description: "Describes images for people who are blind or have low vision.",
     tags: ["AI", "Accessibility"],
   },
   {
     href: "https://github.com/gabecodez/opennutrition",
-    icon: ScanBarcode,
+    logo: <ScanBarcode />,
     name: "OpenNutrition",
-    description: "A Flutter food diary with Open Food Facts barcode lookup, on-device photo labeling, and local storage for nutrition logs.",
+    description: "Log meals by scanning barcodes or identifying food in photos.",
     tags: ["Flutter", "On-device ML"],
   },
   {
     href: "https://github.com/gabecodez/local-docs",
-    icon: FileText,
+    logo: <FileText />,
     name: "Local Docs",
-    description: "A local-first Electron document editor with autosave, DOCX import and export, and PDF export.",
-    tags: ["TypeScript", "Electron", "Local-first"],
+    description: "Edit documents offline with autosave, DOCX support, and PDF export.",
+    tags: ["TypeScript", "Electron"],
   },
   {
     href: "https://researchcode.io",
-    logoSrc: researchcodeLogo,
+    logo: <span className="project__researchcode">R.</span>,
     name: "ResearchCode",
-    description: "Open-source agentic AI, built to lower the technical barrier to working with AI agents.",
+    description: "An open-source project to make AI agents easier to use.",
     tags: ["AI", "Open source"],
   },
   {
     href: "https://uncomanor.com/",
-    logoSrc: uncomanorLogo,
+    logo: <img className="project__uncomanor" src={uncomanorLogo} alt="" draggable={false} />,
     name: "The Uncomanor",
-    description: "Illustrated guides explain why we have seasons, how GPS finds your location, and how scholars deciphered the Rosetta Stone.",
-    tags: ["Education", "React", "TypeScript"],
+    description: "Illustrated lessons on topics from GPS to the Rosetta Stone.",
+    tags: ["Education", "React", "TS"],
   },
 ];
 

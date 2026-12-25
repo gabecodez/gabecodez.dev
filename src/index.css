@@ -149,103 +149,111 @@ button, select {
 
 .tiles {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 6px;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
 }
 
 .tile {
-  display: flex;
-  min-width: 0;
-}
-
-.tile--with-source {
-  flex-direction: column;
-}
-
-.tile--with-source .project {
-  flex: 1;
-}
-
-.project__source {
-  display: inline-flex;
-  align-items: center;
-  align-self: flex-end;
-  gap: 5px;
-  min-height: 26px;
-  padding: 3px 8px;
-  color: var(--vox-accent);
-  font-size: 12px;
-}
-
-.project__symbol {
-  width: 30px;
-  height: 30px;
-  color: var(--vox-accent);
-}
-
-.tile--wide {
-  grid-column: 1 / -1;
-}
-
-.project {
+  position: relative;
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  width: 100%;
-  padding: 7px;
+  gap: 8px;
+  padding: 10px;
   border: 2px solid;
   border-color: var(--vox-hi) var(--vox-lo) var(--vox-lo) var(--vox-hi);
-  background: var(--vox-silver);
-  color: var(--vox-ink);
-  text-decoration: none;
+  background: color-mix(in srgb, var(--vox-silver) 65%, var(--vox-well));
 }
 
-.project:hover, .pub:hover {
-  background: #e0dcd4;
+@container (min-width: 32rem) {
+  .tiles {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 
-.project:hover .project__name, .pub:hover .pub__title {
-  color: var(--vox-accent);
+/* Leave room for a separate code link on the four larger cards. */
+@container (min-width: 41rem) {
+  .tiles {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+
+  .tile {
+    grid-column: span 2;
+  }
+
+  .tile--with-source {
+    grid-column: span 3;
+  }
 }
 
-.project:active {
-  border-color: var(--vox-lo) var(--vox-hi) var(--vox-hi) var(--vox-lo);
+@container (min-width: 74rem) {
+  .tiles {
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+  }
+
+  .tile {
+    grid-column: span 4;
+  }
+
+  .tile--with-source {
+    grid-column: span 3;
+  }
+}
+
+.project__head, .project, .project__footer {
+  display: flex;
+  align-items: center;
+  gap: 8px;
 }
 
 .project__media {
+  flex: none;
   display: grid;
   place-items: center;
-  flex: none;
-  min-height: 44px;
-  padding: 3px 8px;
+  width: 38px;
+  grid-template: 100% / 100%;
+  aspect-ratio: 1;
   border: 2px solid;
   border-color: var(--vox-lo) var(--vox-hi) var(--vox-hi) var(--vox-lo);
   background: var(--vox-well);
+  color: var(--vox-accent);
 }
 
-.project--row {
-  flex-direction: row;
-  align-items: stretch;
+.tile--with-source .project__media {
+  width: 44px;
 }
 
-.project--row .project__media {
-  width: 106px;
-}
-
-.project__logo {
-  max-height: 34px;
+.project__media img {
+  width: 100%;
+  height: 100%;
   object-fit: contain;
 }
 
-.project__body, .pub__body {
-  flex: 1;
-  min-width: 0;
+.project__canopy {
+  padding: 4px;
 }
 
-.project__head {
-  display: flex;
-  align-items: center;
-  gap: 6px;
+.project__reuse {
+  background: #fe592e;
+}
+
+/* Show the emblem to the left of The Uncomanor wordmark. */
+.project__media .project__uncomanor {
+  width: 88%;
+  height: 74%;
+  object-fit: cover;
+  object-position: left;
+}
+
+.project__langcentral {
+  color: #003380;
+  font: 800 22px/1 Arial, sans-serif;
+  letter-spacing: -1px;
+}
+
+.project__researchcode {
+  color: var(--vox-ink);
+  font: 700 23px/1 var(--vox-font);
+  letter-spacing: -2px;
 }
 
 .project__name, .pub__title {
@@ -254,11 +262,69 @@ button, select {
   overflow-wrap: anywhere;
 }
 
+.project__name {
+  font-size: 0.875rem;
+  flex: 1;
+  min-width: 0;
+}
+
+.tile--with-source .project__name {
+  font-size: 1rem;
+}
+
+.project {
+  text-decoration: none;
+}
+
+/* Expand the title link over the card, keeping Code independently clickable. */
+.project::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+
+.project:hover, .pub:hover .pub__title {
+  color: var(--vox-accent);
+}
+
+.project:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.tile:has(.project:hover) {
+  background: color-mix(in srgb, var(--vox-silver) 40%, var(--vox-well));
+}
+
+.tile:has(.project:active) {
+  border-color: var(--vox-lo) var(--vox-hi) var(--vox-hi) var(--vox-lo);
+}
+
 .project__desc {
-  margin-top: 4px;
-  color: var(--vox-body);
-  font-size: 13px;
+  font-size: 0.875rem;
   line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.project__footer {
+  margin-top: auto;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.project__tags .tag {
+  font-size: 0.6875rem;
+  overflow-wrap: anywhere;
+}
+
+.project__source {
+  position: relative;
+  font-size: 0.75rem;
+  min-height: 28px;
+  gap: 4px;
+  padding: 3px 6px;
+  color: var(--vox-accent);
 }
 
 .project__arrow, .pub__arrow {
@@ -269,18 +335,26 @@ button, select {
   color: var(--vox-muted);
 }
 
-.project__year, .pub__meta {
+.project__tags, .pub__tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.pub__body {
+  flex: 1;
+  min-width: 0;
+}
+
+.pub__meta {
   display: block;
   margin-top: 2px;
   color: var(--vox-muted);
   font-size: 12px;
 }
 
-.project__tags, .pub__tags {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
-  margin-top: 5px;
+.pub:hover {
+  background: #e0dcd4;
 }
 
 .tag {
@@ -337,12 +411,6 @@ button, select {
   border-color: var(--vox-lo) var(--vox-hi) var(--vox-hi) var(--vox-lo);
 }
 
-@container (max-width: 475px) {
-  .tiles {
-    grid-template-columns: 1fr;
-  }
-}
-
 @container (max-width: 380px) {
   .masthead {
     display: grid;
@@ -373,14 +441,10 @@ button, select {
   .btn__handle {
     display: none;
   }
-
-  .project--row .project__media {
-    width: 76px;
-  }
 }
 
 @media (pointer: coarse) {
-  .actions .btn {
+  .actions .btn, .project__source {
     min-height: 44px;
   }
 }
