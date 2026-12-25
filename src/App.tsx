@@ -82,6 +82,13 @@ const projects = [
     description: "Open-source agentic AI, built to lower the technical barrier to working with AI agents.",
     tags: ["AI", "Open source"],
   },
+  {
+    href: "https://uncomanor.com/",
+    logoSrc: uncomanorLogo,
+    name: "The Uncomanor",
+    description: "Illustrated guides explain why we have seasons, how GPS finds your location, and how scholars deciphered the Rosetta Stone.",
+    tags: ["Education", "React", "TypeScript"],
+  },
 ];
 
 const publications = [
@@ -124,8 +131,9 @@ export function App() {
             <p className="masthead__role">Developer · Kutztown, PA</p>
             <p className="masthead__bio">
               Servus! I build software and independent web projects, from
-              accessibility tools to open-source agentic AI. I also ran The
-              Uncomanor, an independent technology and politics publication.
+              accessibility tools to open-source agentic AI. I also run The
+              Uncomanor, an educational site covering science, history,
+              technology, politics, and culture.
             </p>
             <SocialLinks />
           </div>
@@ -159,26 +167,6 @@ export function App() {
                 {...publication}
               />
             ))}
-          </ul>
-        </section>
-
-        <hr className="groove" />
-
-        <section className="block" aria-labelledby="archive-heading">
-          <h2 id="archive-heading" className="block__heading">
-            Archive
-          </h2>
-
-          <ul className="tiles">
-            <ProjectTile
-              wide
-              href="https://uncomanor.com"
-              logoSrc={uncomanorLogo}
-              name="The Uncomanor"
-              description="A technology and politics publication with news, analysis and opinion, written and run independently."
-              tags={["Publishing", "Editorial"]}
-              year="2020 – 2022"
-            />
           </ul>
         </section>
       </DesktopScrollArea>

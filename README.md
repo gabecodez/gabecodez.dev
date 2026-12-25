@@ -4,7 +4,7 @@
 
 Personal portfolio for Gabe Sullivan — a small, hand-built page styled like a
 classic desktop window. Projects, German language and literature publications,
-an archive of earlier work, and links to GitHub and LinkedIn.
+and links to GitHub and LinkedIn.
 
 ## Development
 
