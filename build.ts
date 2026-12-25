@@ -21,7 +21,8 @@ const result = await Bun.build({
 // Apply the policy to the published files without affecting development HMR.
 const policy = [
   "default-src 'none'",
-  "script-src 'self'",
+  "script-src 'self' https://static.cloudflareinsights.com",
+  "connect-src https://cloudflareinsights.com",
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data:",
   "base-uri 'none'",
@@ -35,7 +36,8 @@ for (const output of result.outputs.filter((file) => path.extname(file.path) ===
     throw new Error(`Cannot place the security policy before resources in ${output.path}`);
   }
   const meta = `<meta http-equiv="Content-Security-Policy" content="${policy}" />`;
-  await Bun.write(output.path, html.replace(charset, charset + "\n    " + meta));
+  const analytics = `<script type="module" src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token":"7c8504e02d264cdc9cf9ebe1103c525c"}'></script>`;
+  await Bun.write(output.path, html.replace(charset, charset + "\n    " + meta).replace("</body>", analytics + "</body>"));
 }
 
 const publicDir = path.join(process.cwd(), "public");
