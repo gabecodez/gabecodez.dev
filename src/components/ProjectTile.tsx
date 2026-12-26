@@ -1,5 +1,55 @@
-import { ArrowUpRight, CodeXml } from "lucide-react";
-import type { ReactNode } from "react";
+import { ArrowUpRight, Star } from "lucide-react";
+import { useEffect, useState, type ReactNode } from "react";
+import { GitHubIcon } from "./SocialLinks";
+
+// Keep the links useful during a GitHub outage or rate limit.
+const fallbackStars: Record<string, number> = {
+  "canopy-desk": 1,
+  wetime: 1,
+  "reuse-or-build": 0,
+  langcentral: 1,
+};
+
+// Share one public API request across all cards and React remounts.
+let starRequest: Promise<Record<string, number>> | undefined;
+async function loadStars() {
+  const response = await fetch("https://api.github.com/users/gabecodez/repos?per_page=100", {
+    credentials: "omit",
+    referrerPolicy: "no-referrer",
+  });
+  if (!response.ok) return fallbackStars;
+  const counts = { ...fallbackStars };
+  for (const { name, stargazers_count } of await response.json()) {
+    if (Number.isSafeInteger(stargazers_count) && stargazers_count >= 0) {
+      counts[name] = stargazers_count;
+    }
+  }
+  return counts;
+}
+
+function RepositoryLink({ href, name }: { href: string; name: string }) {
+  const [counts, setCounts] = useState(fallbackStars);
+  useEffect(() => {
+    starRequest ??= loadStars().catch(() => fallbackStars);
+    starRequest.then(setCounts);
+  }, []);
+  const stars = counts[href.split("/").at(-1)!];
+  const count = stars?.toLocaleString("en-US");
+  const label = stars == null ? "" : `, ${count} ${stars === 1 ? "star" : "stars"}`;
+  return (
+    <a
+      className="project__source"
+      href={href}
+      target="_blank"
+      rel="noopener noreferrer"
+      aria-label={`${name} on GitHub${label}`}
+      title={`View ${name} on GitHub`}
+    >
+      <GitHubIcon />
+      {stars != null && <><Star size={14} aria-hidden="true" />{count}</>}
+    </a>
+  );
+}
 
 interface ProjectTileProps {
   href: string;
@@ -36,17 +86,7 @@ export function ProjectTile({
             <li className="tag" key={tag}>{tag}</li>
           ))}
         </ul>
-        {sourceHref && (
-          <a
-            className="btn project__source"
-            href={sourceHref}
-            target="_blank"
-            rel="noopener noreferrer"
-            aria-label={name + " source code on GitHub"}
-          >
-            <CodeXml aria-hidden="true" /> Code
-          </a>
-        )}
+        {sourceHref && <RepositoryLink href={sourceHref} name={name} />}
       </div>
     </li>
   );

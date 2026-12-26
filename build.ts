@@ -22,7 +22,7 @@ const result = await Bun.build({
 const policy = [
   "default-src 'none'",
   "script-src 'self' https://static.cloudflareinsights.com",
-  "connect-src https://cloudflareinsights.com",
+  "connect-src https://cloudflareinsights.com https://api.github.com/users/gabecodez/repos",
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data:",
   "base-uri 'none'",

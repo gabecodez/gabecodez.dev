@@ -170,7 +170,7 @@ button, select {
   }
 }
 
-/* Leave room for a separate code link on the four larger cards. */
+/* Leave room for the repository links on the four larger cards. */
 @container (min-width: 41rem) {
   .tiles {
     grid-template-columns: repeat(6, minmax(0, 1fr));
@@ -276,7 +276,7 @@ button, select {
   text-decoration: none;
 }
 
-/* Expand the title link over the card, keeping Code independently clickable. */
+/* Keep the repository link clickable above the full-card link. */
 .project::after {
   content: "";
   position: absolute;
@@ -320,11 +320,32 @@ button, select {
 
 .project__source {
   position: relative;
-  font-size: 0.75rem;
+  display: inline-flex;
+  align-items: center;
+  margin-left: auto;
   min-height: 28px;
   gap: 4px;
-  padding: 3px 6px;
+  padding-inline: 3px;
+  color: var(--vox-ink);
+  font: 700 0.8125rem/1 var(--vox-font);
+  text-decoration: none;
+}
+
+.project__source svg:first-child {
+  width: 17px;
+  height: 17px;
+  margin-right: 3px;
+}
+
+.project__source .lucide-star {
+  fill: #ffce54;
+  stroke: #754d08;
+}
+
+.project__source:hover {
   color: var(--vox-accent);
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 
 .project__arrow, .pub__arrow {

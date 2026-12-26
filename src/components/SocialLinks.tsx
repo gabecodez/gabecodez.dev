@@ -1,7 +1,7 @@
 const GITHUB_URL = "https://github.com/gabecodez";
 const LINKEDIN_URL = "https://www.linkedin.com/in/gabe-sullivan/";
 
-function GitHubIcon() {
+export function GitHubIcon() {
   return (
     <svg viewBox="0 0 16 16" aria-hidden="true" focusable="false">
       <path
