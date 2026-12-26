@@ -170,7 +170,7 @@ button, select {
   }
 }
 
-/* Leave room for the repository links on the four larger cards. */
+/* Give the first two projects a wider row, then fit three per row. */
 @container (min-width: 41rem) {
   .tiles {
     grid-template-columns: repeat(6, minmax(0, 1fr));
@@ -180,18 +180,18 @@ button, select {
     grid-column: span 2;
   }
 
-  .tile--with-source {
+  .tile:nth-child(-n+2) {
     grid-column: span 3;
   }
 }
 
-@container (min-width: 74rem) {
+@container (min-width: 78rem) {
   .tiles {
-    grid-template-columns: repeat(12, minmax(0, 1fr));
+    grid-template-columns: repeat(15, minmax(0, 1fr));
   }
 
   .tile {
-    grid-column: span 4;
+    grid-column: span 5;
   }
 
   .tile--with-source {
@@ -228,10 +228,6 @@ button, select {
   object-fit: contain;
 }
 
-.project__canopy {
-  padding: 4px;
-}
-
 .project__reuse {
   background: #fe592e;
 }
@@ -242,12 +238,6 @@ button, select {
   height: 74%;
   object-fit: cover;
   object-position: left;
-}
-
-.project__langcentral {
-  color: #003380;
-  font: 800 22px/1 Arial, sans-serif;
-  letter-spacing: -1px;
 }
 
 .project__researchcode {

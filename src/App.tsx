@@ -3,6 +3,8 @@ import { FileText, GitMerge, ScanBarcode } from "lucide-react";
 import logo from "./logo.svg";
 import canopyLogo from "./assets/projects/canopy-desk.svg";
 import weTimeLogo from "./assets/projects/wetime.png";
+import langCentralLogo from "./assets/projects/langcentral.svg";
+import lingoTrailLogo from "./assets/projects/lingotrail.png";
 import reuseLogo from "./assets/projects/reuse-or-build.svg";
 import sightaiLogo from "./assets/projects/sightai.png";
 import uncomanorLogo from "./assets/projects/uncomanor.svg";
@@ -14,20 +16,36 @@ import "./index.css";
 
 const projects = [
   {
-    href: "https://gabecodez.github.io/canopy-desk/",
+    href: "https://getcanopydesk.app/",
     sourceHref: "https://github.com/gabecodez/canopy-desk",
-    logo: <img className="project__canopy" src={canopyLogo} alt="" draggable={false} />,
+    logo: <img src={canopyLogo} alt="" draggable={false} />,
     name: "Canopy Desk",
-    description: "Dictate text and click anywhere on screen using offline voice commands.",
-    tags: ["C#", "Accessibility"],
+    description: "Dictate text, launch apps, and control the pointer with offline voice commands.",
+    tags: ["Rust", "Accessibility"],
   },
   {
-    href: "https://gabecodez.github.io/wetime/",
+    href: "https://wetime.dev/",
     sourceHref: "https://github.com/gabecodez/wetime",
     logo: <img src={weTimeLogo} alt="" draggable={false} />,
     name: "WeTime",
     description: "See which friends are free now and share when you’re available for up to four hours.",
     tags: ["Flutter", "Firebase"],
+  },
+  {
+    href: "https://langcentral.net/",
+    sourceHref: "https://github.com/gabecodez/langcentral",
+    logo: <img src={langCentralLogo} alt="" draggable={false} />,
+    name: "LangCentral",
+    description: "Explore 48 language courses with lessons, a dictionary, and verb drills.",
+    tags: ["JavaScript", "Education"],
+  },
+  {
+    href: "https://lingotrail.net/",
+    sourceHref: "https://github.com/gabecodez/lingotrail",
+    logo: <img src={lingoTrailLogo} alt="" draggable={false} />,
+    name: "LingoTrail",
+    description: "Practice Spanish and French with short stories, listening exercises, and quizzes.",
+    tags: ["JavaScript", "Capacitor"],
   },
   {
     href: "https://gabecodez.github.io/reuse-or-build/",
@@ -36,14 +54,6 @@ const projects = [
     name: "Reuse or Build",
     description: "Helps coding agents decide when to reuse a library and when to build from scratch.",
     tags: ["Python", "CLI", "AI tooling"],
-  },
-  {
-    href: "https://gabecodez.github.io/langcentral/",
-    sourceHref: "https://github.com/gabecodez/langcentral",
-    logo: <span className="project__langcentral">LC</span>,
-    name: "LangCentral",
-    description: "Practice four languages with 40 lessons, quizzes, and German verb drills.",
-    tags: ["JavaScript", "Self-hosted"],
   },
   {
     href: "https://github.com/gabecodez/stillpatch",

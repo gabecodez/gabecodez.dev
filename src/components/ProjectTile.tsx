@@ -8,6 +8,7 @@ const fallbackStars: Record<string, number> = {
   wetime: 1,
   "reuse-or-build": 0,
   langcentral: 1,
+  lingotrail: 1,
 };
 
 // Share one public API request across all cards and React remounts.
