@@ -1,6 +1,7 @@
 import { DesktopScrollArea } from "./components/DesktopScrollArea";
 import { FileText, GitMerge, ScanBarcode } from "lucide-react";
 import logo from "./logo.svg";
+import pipshiftLogo from "./assets/projects/pipshift.svg";
 import canopyLogo from "./assets/projects/canopy-desk.svg";
 import weTimeLogo from "./assets/projects/wetime.png";
 import langCentralLogo from "./assets/projects/langcentral.svg";
@@ -15,6 +16,14 @@ import { Desktop } from "./components/Desktop";
 import "./index.css";
 
 const projects = [
+  {
+    href: "https://gabecodez.github.io/pipshift/",
+    sourceHref: "https://github.com/gabecodez/pipshift",
+    logo: <img className="pixel" src={pipshiftLogo} alt="" draggable={false} />,
+    name: "Pipshift",
+    description: "Talk to your AI coding agents and watch them work in a tiny 3D pixel office.",
+    tags: ["Three.js", "Python"],
+  },
   {
     href: "https://getcanopydesk.app/",
     sourceHref: "https://github.com/gabecodez/canopy-desk",

@@ -4,6 +4,7 @@ import { GitHubIcon } from "./SocialLinks";
 
 // Keep the links useful during a GitHub outage or rate limit.
 const fallbackStars: Record<string, number> = {
+  pipshift: 0,
   "canopy-desk": 1,
   wetime: 1,
   "reuse-or-build": 0,

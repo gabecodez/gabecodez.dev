@@ -170,32 +170,15 @@ button, select {
   }
 }
 
-/* Give the first two projects a wider row, then fit three per row. */
 @container (min-width: 41rem) {
   .tiles {
-    grid-template-columns: repeat(6, minmax(0, 1fr));
-  }
-
-  .tile {
-    grid-column: span 2;
-  }
-
-  .tile:nth-child(-n+2) {
-    grid-column: span 3;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
 
 @container (min-width: 78rem) {
   .tiles {
-    grid-template-columns: repeat(15, minmax(0, 1fr));
-  }
-
-  .tile {
-    grid-column: span 5;
-  }
-
-  .tile--with-source {
-    grid-column: span 3;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 }
 
