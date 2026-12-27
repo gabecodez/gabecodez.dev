@@ -190,7 +190,8 @@ export function App() {
 
       <footer className="statusbar">
         <span className="statusbar__cell">
-          © 2026 Gabe Sullivan
+          <span>© 2026 Gabe Sullivan</span>
+          <a className="gabe-credit" href="https://github.com/gabecodez"><img src="/gabecodez.png" width="24" height="24" alt="" />Made by @gabecodez</a>
         </span>
       </footer>
     </Desktop>
