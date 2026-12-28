@@ -17,7 +17,7 @@ import "./index.css";
 
 const projects = [
   {
-    href: "https://gabecodez.github.io/pipshift/",
+    href: "https://pipshift.tech/",
     sourceHref: "https://github.com/gabecodez/pipshift",
     logo: <img className="pixel" src={pipshiftLogo} alt="" draggable={false} />,
     name: "Pipshift",
